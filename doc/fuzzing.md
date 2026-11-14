@@ -7,7 +7,7 @@ the main one.
 | Target | Input | What runs |
 | --- | --- | --- |
 | `gcode` | any bytes as a G-code file | parse, analysis (time, ranges), report |
-| `svg` | any bytes as an SVG file | import, then plan with line, fill and cut layers |
+| `svg` | any bytes as an SVG file | import, then plan with line, fill and cut layers (only documents up to 2 m a side: larger fills are big jobs, not hangs) |
 | `dxf` | any bytes as a DXF file | import, then plan |
 | `nrbf` | any bytes as a LaserGRBL data file | the `BinaryFormatter` reader, settings and laser counters |
 
