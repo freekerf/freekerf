@@ -296,7 +296,7 @@ must exist whenever the desktop crate builds with it. `bundle.macOS` in
   Run:
 
   ```bash
-  cargo install tauri-driver --locked          # once; Linux also needs webkit2gtk-driver
+  cargo install tauri-driver --locked          # once; Linux also needs webkit2gtk-driver (webkitgtk-webdriver on Ubuntu 26.04+)
   cd ui/web && npm run build
   cargo build -p freekerf-desktop --features custom-protocol
   xvfb-run -a npm run test:e2e                 # or without xvfb-run on a desktop

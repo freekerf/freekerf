@@ -6,6 +6,13 @@ runs:
     - shell: bash
       run: |
         sudo apt-get update
+        # WebKitWebDriver (for tauri-driver): webkit2gtk-driver up to Ubuntu 24.04,
+        # renamed webkitgtk-webdriver in 26.04 (ubuntu-latest); release.yml builds on 22.04.
+        if apt-cache show webkitgtk-webdriver >/dev/null 2>&1; then
+          driver=webkitgtk-webdriver
+        else
+          driver=webkit2gtk-driver
+        fi
         sudo apt-get install -y --no-install-recommends \
           libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
-          webkit2gtk-driver xvfb
+          "$driver" xvfb
