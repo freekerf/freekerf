@@ -454,13 +454,13 @@ impl MachineState {
 }
 
 /// `MathHelper.LinearDistance`: computed in `double`, returned as a decimal.
+/// 0 when a step does not fit in a decimal (LaserGRBL throws `OverflowException`).
 #[must_use]
 pub fn linear_distance(x0: Decimal, y0: Decimal, x1: Decimal, y1: Decimal) -> Decimal {
-    let dx = x1 - x0;
-    let dy = y1 - y0;
-    let sq = dx
-        .checked_mul(dx)
-        .and_then(|a| dy.checked_mul(dy).and_then(|b| a.checked_add(b)));
+    let sq = x1.checked_sub(x0).zip(y1.checked_sub(y0)).and_then(|(dx, dy)| {
+        dx.checked_mul(dx)
+            .and_then(|a| dy.checked_mul(dy).and_then(|b| a.checked_add(b)))
+    });
     sq.and_then(|v| decimal_from_f64(f64_from_decimal(v).sqrt()))
         .unwrap_or(Decimal::ZERO)
 }
@@ -553,5 +553,19 @@ mod tests {
             linear_distance(Decimal::ZERO, Decimal::ZERO, Decimal::from(3), Decimal::from(4)),
             Decimal::from(5)
         );
+    }
+
+    #[test]
+    fn moves_too_long_for_a_decimal_do_not_panic() {
+        // found by the fuzzer: X from -MAX to +MAX overflowed the subtraction
+        assert_eq!(
+            linear_distance(Decimal::MIN, Decimal::ZERO, Decimal::MAX, Decimal::ZERO),
+            Decimal::ZERO
+        );
+        let (_, times) = run(&[
+            "G1 X-79228162514264337593543950335 F100",
+            "G1 X79228162514264337593543950335",
+        ]);
+        assert_eq!(times.len(), 2);
     }
 }

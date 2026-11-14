@@ -85,16 +85,16 @@ impl XyRange {
         }
     }
 
-    /// Width (0 when empty).
+    /// Width (0 when empty; `Decimal::MAX` when it does not fit in a decimal).
     #[must_use]
     pub fn width(&self) -> Decimal {
-        self.x.bounds.map_or(Decimal::ZERO, |(a, b)| b - a)
+        self.x.bounds.map_or(Decimal::ZERO, |(a, b)| b.saturating_sub(a))
     }
 
-    /// Height (0 when empty).
+    /// Height (0 when empty; `Decimal::MAX` when it does not fit in a decimal).
     #[must_use]
     pub fn height(&self) -> Decimal {
-        self.y.bounds.map_or(Decimal::ZERO, |(a, b)| b - a)
+        self.y.bounds.map_or(Decimal::ZERO, |(a, b)| b.saturating_sub(a))
     }
 }
 
@@ -199,6 +199,15 @@ mod tests {
 
     fn d(v: i64) -> Decimal {
         Decimal::from(v)
+    }
+
+    #[test]
+    fn sizes_too_large_for_a_decimal_saturate() {
+        let mut r = XyRange::default();
+        r.update(Some(Decimal::MIN), Some(Decimal::MIN));
+        r.update(Some(Decimal::MAX), Some(Decimal::MAX));
+        assert_eq!(r.width(), Decimal::MAX);
+        assert_eq!(r.height(), Decimal::MAX);
     }
 
     #[test]
