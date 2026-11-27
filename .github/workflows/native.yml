@@ -2,12 +2,10 @@ name: native
 
 # The slow checks: Windows and macOS runners, and the desktop app built, started
 # and tested end to end. They run on pull requests to stable (the release train,
-# ADR 0018), every night on main and by hand; not on pull requests to main.
+# ADR 0018) and by hand; not on pull requests to main.
 on:
   pull_request:
     branches: [stable]
-  schedule:
-    - cron: "47 4 * * *" # every night, 04:47 UTC, on main
   workflow_dispatch:
 
 permissions:
