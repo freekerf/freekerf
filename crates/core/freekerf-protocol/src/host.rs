@@ -1686,23 +1686,36 @@ impl Host {
         }
     }
 
-    /// Stops streaming the job and turns the laser off (`AbortProgram`). Lines already
-    /// in the board's buffer still run; use [`Host::soft_reset`] to stop at once.
+    /// Stops streaming the job (or cancels an active jog/frame) and turns the laser off
+    /// (`AbortProgram`). Lines already in the board's buffer still run for G-code jobs;
+    /// for true jogging, `0x85` (jog cancel) is sent immediately. Use [`Host::soft_reset`]
+    /// to stop at once.
     pub fn abort_program(&mut self, now: u64) -> Result<(), HostError> {
         self.core.now = now;
         let c = &self.core;
+        let jogging = c.is_connected() && c.status == MachineStatus::Jog;
         let allowed = (c.is_connected()
             && !c.program.is_empty()
             && (c.status == MachineStatus::Run || c.status.is_any_hold()))
+            || jogging
             || !c.queue.is_empty();
         if !allowed {
             return Err(HostError::NotAllowed("nothing to abort"));
         }
         self.core.set_issue(Issue::ManualAbort);
+        let true_jog = self.supports_true_jogging();
+        let continuous = self.core.opts.continuous_jog;
         let c = &mut self.core;
         c.tp.job_end(now);
         c.queue.clear();
-        c.enqueue(Command::new("M5"));
+        if jogging && true_jog {
+            if continuous {
+                self.set_jog_target(JogTarget::Abort);
+            } else {
+                self.core.send_immediate(0x85);
+            }
+        }
+        self.core.enqueue(Command::new("M5"));
         self.pump(now);
         Ok(())
     }

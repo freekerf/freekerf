@@ -173,6 +173,23 @@ fn abort_without_job_is_refused() {
 }
 
 #[test]
+fn abort_cancels_active_jog_frame() {
+    let mut b = Bench::with(
+        HostOptions::default(),
+        DeviceConfig {
+            timed: true,
+            ..DeviceConfig::default()
+        },
+    );
+    b.connect();
+    b.host.jog_to(50.0, 50.0, 600.0, b.now).unwrap();
+    assert!(b.run_until(|b| b.host.status() == MachineStatus::Jog, 1000));
+    b.host.abort_program(b.now).unwrap();
+    b.exchange();
+    assert!(b.device.realtime().contains(&0x85));
+}
+
+#[test]
 fn resume_from_position_rebuilds_state() {
     let mut b = connected();
     b.load("G90\nG0 X10 Y10\nM3 S500\nG1 X20 F800\nG91\nG1 Y5\nG1 X-3\nM5");

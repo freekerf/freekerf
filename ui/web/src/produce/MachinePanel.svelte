@@ -268,7 +268,7 @@
       <button
         class="btn big danger-outline"
         data-testid="stop-job"
-        disabled={!m?.in_program}
+        disabled={!m?.in_program && m?.status !== 'Jog'}
         onclick={() => void service.dispatch('job.abort', {})}
       >
         <Icon name="stop" /><span>{t('machine-stop')}</span>
