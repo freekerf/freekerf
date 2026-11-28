@@ -942,6 +942,19 @@ struct RasterPreviewParams {
     settings: Option<RasterSettings>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct TrimFitImageParams {
+    /// Id of an image object.
+    id: u64,
+    /// Available work area width in mm (default 400).
+    #[serde(default)]
+    area_width_mm: Option<f64>,
+    /// Available work area height in mm (default 400).
+    #[serde(default)]
+    area_height_mm: Option<f64>,
+}
+
 #[derive(Serialize, JsonSchema)]
 struct RasterPreview {
     /// The bitmap as a PNG file, base64.
@@ -2134,6 +2147,48 @@ pub fn register_session_actions<C: SessionHost>(r: &mut Registry<C>) -> Result<(
                 width: bitmap.width(),
                 height: bitmap.height(),
             })
+        },
+    )?;
+    r.register(
+        "document.trim_and_fit_image",
+        "Trims empty/non-printable margins from an image, scales it proportionally to fill the available work area, and centres it. One undo step.",
+        Tier::Edit,
+        |c: &C, p: TrimFitImageParams| {
+            let area_w = p.area_width_mm.unwrap_or(400.0);
+            let area_h = p.area_height_mm.unwrap_or(400.0);
+            if !(area_w.is_finite() && area_w > 0.0 && area_h.is_finite() && area_h > 0.0) {
+                return Err(ActionError::InvalidParams(
+                    "area_width_mm and area_height_mm must be positive".into(),
+                ));
+            }
+            let changed = lock(c).edit("trim and fit image", |d, _| {
+                image_of(d, p.id)?;
+                let obj = d
+                    .object_mut(ObjectId(p.id))
+                    .ok_or_else(|| ActionError::InvalidParams(format!("no object {}", p.id)))?;
+                let ObjectKind::Image(img) = &mut obj.kind else {
+                    return Ok(false);
+                };
+                let decoded = freekerf_planner::image::decode(&img.data).map_err(failed)?;
+                let edited = freekerf_raster::processor::apply_edits(&decoded, &img.edits);
+                let trimmed = freekerf_raster::processor::trim_printable(&edited);
+                let png = trimmed.encode_png().map_err(failed)?;
+                let tw = f64::from(trimmed.width().max(1));
+                let th = f64::from(trimmed.height().max(1));
+                let scale = (area_w / tw).min(area_h / th);
+                let new_w = tw * scale;
+                let new_h = th * scale;
+                img.data = ImageData::Encoded {
+                    media_type: "image/png".into(),
+                    bytes: Bytes(png),
+                };
+                img.edits.clear();
+                img.size_mm = [new_w, new_h];
+                img.position = Point::new((area_w - new_w) / 2.0, (area_h - new_h) / 2.0);
+                obj.transform = Matrix::IDENTITY;
+                Ok::<_, ActionError>(true)
+            })?;
+            Ok(Changed { changed })
         },
     )?;
     r.register(

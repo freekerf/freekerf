@@ -141,6 +141,43 @@ pub fn auto_trim(img: &Image) -> Image {
     img.cropped(left, top, w as u32, h as u32)
 }
 
+fn is_empty_pixel(p: Argb) -> bool {
+    let (a, r, g, b) = split(p);
+    if a <= 5 {
+        return true;
+    }
+    let eff = |c: u8| 255 - ((255 - u32::from(c)) * u32::from(a) / 255);
+    eff(r) >= 250 && eff(g) >= 250 && eff(b) >= 250
+}
+
+/// Crops the image to the smallest bounding box containing printable (non-transparent,
+/// non-white) pixels. Returns the image unchanged if completely empty or already tight.
+#[must_use]
+pub fn trim_printable(img: &Image) -> Image {
+    let (w, h) = (img.width(), img.height());
+    if w == 0 || h == 0 {
+        return img.clone();
+    }
+    let mut min_x = w;
+    let mut min_y = h;
+    let mut max_x = 0;
+    let mut max_y = 0;
+    for y in 0..h {
+        for x in 0..w {
+            if !is_empty_pixel(img.get(x, y)) {
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x);
+                max_y = max_y.max(y);
+            }
+        }
+    }
+    if min_x > max_x || min_y > max_y {
+        return img.clone();
+    }
+    img.cropped(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
+}
+
 /// A point or rectangle of the preview scaled to the image (`x * W / previewW`).
 fn scale(v: i32, image: u32, preview: i32) -> i64 {
     if preview == 0 {
@@ -503,5 +540,17 @@ mod tests {
         ] {
             let _ = dither_mode(d);
         }
+    }
+
+    #[test]
+    fn trim_printable_removes_transparent_and_white_margins() {
+        let mut img = Image::new(6, 5, WHITE);
+        img.set(0, 0, crate::image::TRANSPARENT);
+        img.set(2, 1, BLACK);
+        img.set(4, 3, argb(255, 80, 80, 80));
+        let trimmed = trim_printable(&img);
+        assert_eq!((trimmed.width(), trimmed.height()), (3, 3));
+        assert_eq!(trimmed.get(0, 0), BLACK);
+        assert_eq!(trimmed.get(2, 2), argb(255, 80, 80, 80));
     }
 }

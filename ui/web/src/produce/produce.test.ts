@@ -141,6 +141,17 @@ describe('Produce mode', () => {
     });
   });
 
+  it('stop-job is enabled while jogging (e.g. framing) and dispatches job.abort', async () => {
+    const { service, props } = await mountConnected();
+    expect((screen.getByTestId('stop-job') as HTMLButtonElement).disabled).toBe(true);
+    service.state.machine.status = 'Jog';
+    await props.machine.refresh();
+    const stopBtn = screen.getByTestId('stop-job') as HTMLButtonElement;
+    expect(stopBtn.disabled).toBe(false);
+    await fireEvent.click(stopBtn);
+    expect(actions(service).at(-1)).toBe('job.abort');
+  });
+
   it('Start never dispatches a laser action: it asks for the confirmation', async () => {
     const { service, props } = await mountConnected();
     await service.dispatch('job.load_text', { name: 'a.nc', gcode: 'G1 X1' });

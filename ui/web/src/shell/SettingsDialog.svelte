@@ -11,8 +11,8 @@
 
   let { onclose }: { onclose: () => void } = $props();
   const { settings, service, run } = app();
-  type Tab = 'display' | 'machine' | 'job' | 'safety' | 'automation';
-  const tabs: Tab[] = ['display', 'machine', 'job', 'safety', 'automation'];
+  type Tab = 'display' | 'machine' | 'job' | 'safety' | 'automation' | 'advanced';
+  const tabs: Tab[] = ['display', 'machine', 'job', 'safety', 'automation', 'advanced'];
   let tab: Tab = $state('display');
 
   const set = (key: string, value: unknown) => run(() => service.dispatch('settings.set', { key, value }));
@@ -211,7 +211,7 @@
       />
     </div>
     <p class="hint">{t('settings-userOnly')}</p>
-  {:else}
+  {:else if tab === 'automation'}
     <div class="form-grid" data-testid="settings-automation">
       <label for="mcp-on">{t('settings-mcp')}</label>
       <input
@@ -254,6 +254,21 @@
         <li class="hint">{t('settings-logNone')}</li>
       {/each}
     </ul>
+  {:else}
+    <h3 class="mini">{t('settings-developer')}</h3>
+    <div class="form-grid" data-testid="settings-advanced">
+      <span>{t('settings-showEmulator')}</span>
+      <label class="switch"
+        ><input
+          type="checkbox"
+          aria-label={t('settings-showEmulator')}
+          data-testid="settings-show-emulator"
+          checked={ui.show_emulator}
+          onchange={(e) => set('ui.show_emulator', e.currentTarget.checked)}
+        /><span></span></label
+      >
+    </div>
+    <p class="hint">{t('settings-showEmulatorHint')}</p>
   {/if}
 
   {#snippet footer()}

@@ -14,7 +14,7 @@
   import { rotationOf, selectionBox } from './transform';
 
   let { doc }: { doc: DocumentProjection } = $props();
-  const { run, settings } = app();
+  const { run, settings, machine } = app();
   let lock = $state(true);
   /** Offset and array parameters: local, kept while the panel is open. */
   let offsetMm = $state(1);
@@ -273,6 +273,24 @@
         >
       </div>
     </div>
+
+    {#if sel.length === 1 && sel[0]!.kind === 'image'}
+      <button
+        class="btn"
+        data-testid="obj-trim-fit"
+        onclick={() => {
+          const areaW = machine.info?.settings_known ? machine.info.table_width_mm : 400;
+          const areaH = machine.info?.settings_known ? machine.info.table_height_mm : 400;
+          void run(() =>
+            doc.service.dispatch('document.trim_and_fit_image', {
+              id: sel[0]!.id,
+              area_width_mm: areaW,
+              area_height_mm: areaH,
+            }),
+          );
+        }}><Icon name="frame" /><span>{t('raster-trimFit')}</span></button
+      >
+    {/if}
 
     <div class="btn-row">
       <button

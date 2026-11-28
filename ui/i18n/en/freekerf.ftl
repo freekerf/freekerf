@@ -148,6 +148,7 @@ obj-dither = Dithering
 
 ## machine
 machine-emulator = FreeKerf emulator (no machine)
+machine-noPorts = No serial ports found
 machine-refreshPorts = Look for ports again
 machine-portDenied = You don't have permission to use { $port }. Add yourself to the { $group } group, then log out and back in.
 machine-portDeniedCopy = Copy the command
@@ -286,6 +287,10 @@ settings-tab-machine = Machine
 settings-tab-job = Job code
 settings-tab-safety = Safety
 settings-tab-automation = Automation
+settings-tab-advanced = Advanced
+settings-developer = Developer options
+settings-showEmulator = Show emulator
+settings-showEmulatorHint = Shows the built-in emulator in the port selector and welcome screen for testing without a physical machine.
 settings-langAuto = Automatic (system language)
 settings-firmware = Firmware
 settings-baud = Speed (baud)
@@ -460,6 +465,7 @@ import-colors = Colours of the file
 import-colors-keep = Keep the colours: one layer per colour
 import-colors-unify = Put everything on the current layer
 import-go = Import
+import-trimFit = Trim margins and center in available area
 import-done = Imported { $objects } objects ({ $layers } new layers).
 welcome-migrateSub = Connection, custom buttons, materials and counters
 migrate-none = No LaserGRBL installation was found on this computer.
@@ -490,6 +496,7 @@ raster-dir-diagonal = Diagonal
 raster-preview = Preview of the engraving
 raster-computing = computing…
 raster-apply = Apply
+raster-trimFit = Trim bounds and center
 obj-image-open = Image engraving…
 
 ## material test

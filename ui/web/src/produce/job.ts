@@ -60,4 +60,4 @@ export function causeId(issue: Issue): string {
 }
 
 /** Steps of the jog step selector, mm. */
-export const JOG_STEPS = [0.1, 1, 10, 50] as const;
+export const JOG_STEPS = [0.1, 1, 10, 50, 100] as const;

@@ -19,7 +19,7 @@
   const EMULATOR = '__emulator__';
 
   let ports: SerialPortInfo[] = $state([]);
-  let port = $state(EMULATOR);
+  let port = $state('');
   /** The last connection refused for permissions (also when listing said `ok`). */
   let refused: { port: string; group?: string | null } | null = $state(null);
   let fileInput: HTMLInputElement;
@@ -54,12 +54,21 @@
   const step = $derived(settings.settings?.jog?.step_mm ?? 1);
   const continuous = $derived(settings.settings?.machine?.continuous_jog ?? false);
   const buttons = $derived(settings.settings?.buttons ?? []);
+  const showEmulator = $derived(settings.ui.show_emulator);
 
   async function listPorts() {
     ports = await service.dispatch('machine.list_ports', {});
     const saved = settings.settings?.machine?.port;
     if (saved && ports.some((p) => p.path === saved)) port = saved;
+    else if (ports.length > 0 && (!port || (port === EMULATOR && !showEmulator))) port = ports[0]!.path;
+    else if (showEmulator && !port) port = EMULATOR;
+    else if (!showEmulator && port === EMULATOR) port = '';
   }
+  $effect(() => {
+    void showEmulator;
+    if (!showEmulator && port === EMULATOR) port = ports[0]?.path ?? '';
+    else if (showEmulator && !port && ports.length === 0) port = EMULATOR;
+  });
   $effect(() => {
     void listPorts().catch(() => undefined);
   });
@@ -112,8 +121,9 @@
     <div class="field-row">
       <label for="port">{t('machine-port')}</label>
       <select id="port" bind:value={port} disabled={connected} data-testid="port">
-        <option value={EMULATOR}>{t('machine-emulator')}</option>
+        {#if showEmulator}<option value={EMULATOR}>{t('machine-emulator')}</option>{/if}
         {#each ports as p (p.path)}<option value={p.path}>{p.path}</option>{/each}
+        {#if !showEmulator && ports.length === 0}<option value="" disabled>{t('machine-noPorts')}</option>{/if}
       </select>
       <button
         class="icon-btn"
@@ -126,7 +136,7 @@
       </button>
     </div>
     {#if denied}<PortPermissionWarning port={denied.port} group={denied.group} />{/if}
-    <button class="btn wide" data-testid="connect" onclick={connect}>
+    <button class="btn wide" data-testid="connect" disabled={!connected && !port} onclick={connect}>
       <Icon name={connected ? 'plugOff' : 'plug'} /><span
         >{t(connected ? 'machine-disconnect' : 'machine-connect')}</span
       >
@@ -268,7 +278,7 @@
       <button
         class="btn big danger-outline"
         data-testid="stop-job"
-        disabled={!m?.in_program}
+        disabled={!m?.in_program && m?.status !== 'Jog'}
         onclick={() => void service.dispatch('job.abort', {})}
       >
         <Icon name="stop" /><span>{t('machine-stop')}</span>

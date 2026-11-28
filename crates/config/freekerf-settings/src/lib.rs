@@ -323,6 +323,8 @@ pub struct UiSettings {
     /// Height of the layers panel in the wide Design dock, in percent of the dock;
     /// `0` is the default height. The app keeps it between 15 and 85.
     pub dock_layers_pct: u8,
+    /// Show the built-in machine emulator in the UI (developer option, hidden by default).
+    pub show_emulator: bool,
 }
 
 impl Default for UiSettings {
@@ -336,6 +338,7 @@ impl Default for UiSettings {
             welcomed: false,
             dock_width_px: 0,
             dock_layers_pct: 0,
+            show_emulator: false,
         }
     }
 }

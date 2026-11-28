@@ -1012,6 +1012,36 @@ export class FakeDocument {
         height: Math.round((y1 - y0) * s.lines_per_mm),
       };
     },
+    'document.trim_and_fit_image': (p) => {
+      const areaW = p.area_width_mm ?? 400;
+      const areaH = p.area_height_mm ?? 400;
+      if (!(areaW > 0 && areaH > 0)) {
+        throw invalid('document.trim_and_fit_image', 'area_width_mm and area_height_mm must be positive');
+      }
+      const changed = this.edit('trim and fit image', () => {
+        const o = this.image(p.id, 'document.trim_and_fit_image');
+        const [x0, y0, x1, y1] = this.bounds(o)!;
+        const w = Math.max(1, x1 - x0);
+        const h = Math.max(1, y1 - y0);
+        const scale = Math.min(areaW / w, areaH / h);
+        const newW = w * scale;
+        const newH = h * scale;
+        const nx0 = (areaW - newW) / 2;
+        const ny0 = (areaH - newH) / 2;
+        o.paths = [
+          [
+            [nx0, ny0],
+            [nx0 + newW, ny0],
+            [nx0 + newW, ny0 + newH],
+            [nx0, ny0 + newH],
+            [nx0, ny0],
+          ],
+        ];
+        o.transform = [1, 0, 0, 1, 0, 0];
+        return true;
+      });
+      return { changed };
+    },
     'document.material_test': (p) => {
       const range = (r: { from: number; to: number; steps: number }) =>
         Array.from({ length: r.steps }, (_, i) =>

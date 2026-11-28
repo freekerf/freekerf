@@ -11,7 +11,7 @@
   import NumField from './NumField.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
-  const { doc, service, run } = app();
+  const { doc, service, run, machine } = app();
 
   const TOOLS: RasterTool[] = ['line_to_line', 'dithering', 'passthrough', 'vectorize'];
   const DITHERS: [DitherMode, string][] = [
@@ -84,6 +84,21 @@
     await run(async () => {
       await service.dispatch('document.set_raster', { id, settings: s });
       onclose();
+    });
+  }
+
+  async function trimAndFit() {
+    const id = target?.id;
+    if (id === undefined) return;
+    const areaW = machine.info?.settings_known ? machine.info.table_width_mm : 400;
+    const areaH = machine.info?.settings_known ? machine.info.table_height_mm : 400;
+    await run(async () => {
+      await service.dispatch('document.trim_and_fit_image', {
+        id,
+        area_width_mm: areaW,
+        area_height_mm: areaH,
+      });
+      await preview();
     });
   }
 </script>
@@ -206,6 +221,9 @@
     </div>
   {/if}
   {#snippet footer()}
+    <button class="btn" disabled={!target} data-testid="raster-trim-fit" onclick={trimAndFit}
+      ><Icon name="frame" /><span>{t('raster-trimFit')}</span></button
+    >
     <button class="btn" onclick={onclose}>{t('preflight-cancel')}</button>
     <button class="btn primary" disabled={!target || !settings} data-testid="raster-apply" onclick={apply}
       ><Icon name="check" /><span>{t('raster-apply')}</span></button

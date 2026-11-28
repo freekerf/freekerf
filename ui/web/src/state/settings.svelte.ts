@@ -30,6 +30,7 @@ export class SettingsProjection {
       welcomed: ui.welcomed ?? false,
       dock_width_px: ui.dock_width_px ?? 0,
       dock_layers_pct: ui.dock_layers_pct ?? 0,
+      show_emulator: ui.show_emulator ?? false,
     };
   }
 

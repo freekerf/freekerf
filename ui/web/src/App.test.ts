@@ -46,6 +46,20 @@ describe('App shell', () => {
     expect(service.settings.ui).toMatchObject({ theme: 'light', high_contrast: true });
   });
 
+  it('emulator is hidden by default and can be enabled in Advanced settings', async () => {
+    const { service } = await mountApp();
+    const portSelect = screen.getByTestId('port') as HTMLSelectElement;
+    expect(Array.from(portSelect.options).some((o) => o.value === '__emulator__')).toBe(false);
+    await fireEvent.click(screen.getByTestId('open-settings'));
+    await screen.findByTestId('dialog-settings');
+    await fireEvent.click(screen.getByTestId('settings-tab-advanced'));
+    await fireEvent.click(screen.getByTestId('settings-show-emulator'));
+    await waitFor(() => expect(service.settings.ui?.show_emulator).toBe(true));
+    await waitFor(() =>
+      expect(Array.from(portSelect.options).some((o) => o.value === '__emulator__')).toBe(true),
+    );
+  });
+
   it('keeps STOP clickable with a dialog open and Shift+Esc stops from a text field', async () => {
     const { service } = await mountApp();
     await service.dispatch('view.open_dialog', { name: 'settings' });
