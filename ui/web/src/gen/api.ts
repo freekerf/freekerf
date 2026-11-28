@@ -1877,6 +1877,8 @@ export type UiSettings = {
   high_contrast?: boolean;
   /** Language: `auto` (the system's) or a locale of `ui/i18n` (`en`, `pt-BR`, `de`...). */
   language?: string;
+  /** Show the built-in machine emulator in the UI (developer option, hidden by default). */
+  show_emulator?: boolean;
   /** Theme. */
   theme?: Theme;
   /** Units shown. */

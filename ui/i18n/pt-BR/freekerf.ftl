@@ -148,6 +148,7 @@ obj-dither = Pontilhado
 
 ## machine
 machine-emulator = Emulador FreeKerf (sem máquina)
+machine-noPorts = Nenhuma porta serial encontrada
 machine-refreshPorts = Procurar portas de novo
 machine-portDenied = Você não tem permissão para usar { $port }. Adicione-se ao grupo { $group } e depois saia e entre de novo na sessão.
 machine-portDeniedCopy = Copiar o comando
@@ -286,6 +287,10 @@ settings-tab-machine = Máquina
 settings-tab-job = Código do trabalho
 settings-tab-safety = Segurança
 settings-tab-automation = Automação
+settings-tab-advanced = Avançado
+settings-developer = Opções de desenvolvedor
+settings-showEmulator = Exibir emulador
+settings-showEmulatorHint = Mostra o emulador interno na lista de portas e na tela inicial para testes sem máquina física.
 settings-langAuto = Automático (idioma do sistema)
 settings-firmware = Firmware
 settings-baud = Velocidade (baud)

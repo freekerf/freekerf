@@ -537,11 +537,14 @@ describe('Design mode', () => {
     await waitFor(() => expect(screen.queryByTestId('dialog-welcome')).toBeNull());
   });
 
-  it('welcome: nothing to migrate, and explore connects the emulator', async () => {
-    const { service } = await mountDesign();
+  it('welcome: nothing to migrate, and explore connects the emulator when enabled', async () => {
+    const { service, props } = await mountDesign();
     service.document.migration.found = false;
     await service.dispatch('view.open_dialog', { name: 'welcome' });
     const dialog = await screen.findByTestId('dialog-welcome');
+    expect(within(dialog).queryByTestId('welcome-explore')).toBeNull();
+    await service.dispatch('settings.set', { key: 'ui.show_emulator', value: true });
+    await props.settings.refresh();
     await fireEvent.click(within(dialog).getByTestId('welcome-migrate'));
     await within(dialog).findByTestId('migrate-none');
     expect((within(dialog).getByTestId('migrate-go') as HTMLButtonElement).disabled).toBe(true);
