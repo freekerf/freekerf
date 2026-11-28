@@ -123,7 +123,8 @@
       <select id="port" bind:value={port} disabled={connected} data-testid="port">
         {#if showEmulator}<option value={EMULATOR}>{t('machine-emulator')}</option>{/if}
         {#each ports as p (p.path)}<option value={p.path}>{p.path}</option>{/each}
-        {#if !showEmulator && ports.length === 0}<option value="" disabled>{t('machine-noPorts')}</option>{/if}
+        {#if !showEmulator && ports.length === 0}<option value="" disabled>{t('machine-noPorts')}</option
+          >{/if}
       </select>
       <button
         class="icon-btn"

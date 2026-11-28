@@ -36,6 +36,8 @@ describe('First run and the LaserGRBL migration', () => {
 
   it('flow 1: explore with the simulator connects the emulator', async () => {
     await byTestId('open-settings').click();
+    await byTestId('settings-tab-advanced').click();
+    await byTestId('settings-show-emulator').click();
     await $('button=Show the welcome again').click();
     await byTestId('dialog-welcome').waitForDisplayed();
     await byTestId('welcome-explore').click();

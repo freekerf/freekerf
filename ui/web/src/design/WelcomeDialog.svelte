@@ -65,7 +65,8 @@
         >
         {#if settings.ui.show_emulator}
           <button class="wel-card" data-testid="welcome-explore" onclick={explore}
-            ><Icon name="sparkle" /><b>{t('welcome-explore')}</b><small>{t('machine-emulator')}</small></button
+            ><Icon name="sparkle" /><b>{t('welcome-explore')}</b><small>{t('machine-emulator')}</small
+            ></button
           >
         {/if}
       </div>

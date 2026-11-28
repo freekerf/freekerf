@@ -67,7 +67,8 @@
   </div>
   {#if file && importFormat(file.name) === 'image'}
     <label class="check"
-      ><input type="checkbox" bind:checked={trimFit} data-testid="import-trim-fit" /><span>{t('import-trimFit')}</span
+      ><input type="checkbox" bind:checked={trimFit} data-testid="import-trim-fit" /><span
+        >{t('import-trimFit')}</span
       ></label
     >
   {/if}

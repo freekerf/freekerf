@@ -8,7 +8,7 @@ runs:
         sudo apt-get update
         # WebKitWebDriver (for tauri-driver): webkit2gtk-driver up to Ubuntu 24.04,
         # renamed webkitgtk-webdriver in 26.04 (ubuntu-latest); release.yml builds on 22.04.
-        if apt-cache show webkitgtk-webdriver >/dev/null 2>&1; then
+        if apt-cache policy webkitgtk-webdriver 2>/dev/null | grep -qE 'Candidate: [^ (]'; then
           driver=webkitgtk-webdriver
         else
           driver=webkit2gtk-driver
