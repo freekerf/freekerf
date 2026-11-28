@@ -460,6 +460,7 @@ import-colors = Cores do arquivo
 import-colors-keep = Manter as cores: uma camada por cor
 import-colors-unify = Pôr tudo na camada atual
 import-go = Importar
+import-trimFit = Cortar limites e centralizar na área disponível
 import-done = { $objects } objetos importados ({ $layers } camadas novas).
 welcome-migrateSub = Conexão, botões personalizados, materiais e contadores
 migrate-none = Nenhuma instalação do LaserGRBL foi encontrada neste computador.
@@ -490,6 +491,7 @@ raster-dir-diagonal = Diagonal
 raster-preview = Prévia da gravação
 raster-computing = calculando…
 raster-apply = Aplicar
+raster-trimFit = Cortar limites e centralizar
 obj-image-open = Gravação da imagem…
 
 ## material test

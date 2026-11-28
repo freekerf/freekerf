@@ -50,6 +50,7 @@ Every action can be dispatched by name with JSON parameters (`host --stdio`, lat
 | `document.to_fkproj` | read | The document as `.fkproj` text. |
 | `document.transform` | edit | Moves, scales, mirrors or rotates objects (default: the selection): `{translate}`, `{scale, pivot}`, `{rotate_deg, pivot}` or `{matrix}`. Images only move and scale. One undo step. |
 | `document.translate` | edit | Moves objects (default: the selection) by `dx`, `dy` mm. One undo step. |
+| `document.trim_and_fit_image` | edit | Trims empty/non-printable margins from an image, scales it proportionally to fill the available work area, and centres it. One undo step. |
 | `document.update_layer` | edit | Changes a layer's name, mode, speed, power, passes, visibility, filling or laser mode (M3/M4). One undo step. |
 | `fire.cancel` | safety | Cancels the pending laser request (the one given, or any). Always allowed. |
 | `fire.request` | machine | Asks to run a laser action: it switches to the Produce mode and opens the fire confirmation (checklist and countdown); the action runs only when a person confirms on screen. Returns the pending request. |
@@ -527,6 +528,16 @@ Moves objects (default: the selection) by `dx`, `dy` mm. One undo step.
 | `dx` | yes | Distance along X, mm. |
 | `dy` | yes | Distance along Y, mm. |
 | `ids` | no | Object ids (default: the selection). |
+
+### `document.trim_and_fit_image`
+
+Trims empty/non-printable margins from an image, scales it proportionally to fill the available work area, and centres it. One undo step.
+
+| Parameter | Required | Description |
+| --- | --- | --- |
+| `area_height_mm` | no | Available work area height in mm (default 400). |
+| `area_width_mm` | no | Available work area width in mm (default 400). |
+| `id` | yes | Id of an image object. |
 
 ### `document.update_layer`
 

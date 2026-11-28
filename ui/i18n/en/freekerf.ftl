@@ -460,6 +460,7 @@ import-colors = Colours of the file
 import-colors-keep = Keep the colours: one layer per colour
 import-colors-unify = Put everything on the current layer
 import-go = Import
+import-trimFit = Trim margins and center in available area
 import-done = Imported { $objects } objects ({ $layers } new layers).
 welcome-migrateSub = Connection, custom buttons, materials and counters
 migrate-none = No LaserGRBL installation was found on this computer.
@@ -490,6 +491,7 @@ raster-dir-diagonal = Diagonal
 raster-preview = Preview of the engraving
 raster-computing = computing…
 raster-apply = Apply
+raster-trimFit = Trim bounds and center
 obj-image-open = Image engraving…
 
 ## material test

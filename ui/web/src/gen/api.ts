@@ -1850,6 +1850,15 @@ export type TranslateParams = {
   ids?: number[] | null;
 };
 
+export type TrimFitImageParams = {
+  /** Available work area height in mm (default 400). */
+  area_height_mm?: number | null;
+  /** Available work area width in mm (default 400). */
+  area_width_mm?: number | null;
+  /** Id of an image object. */
+  id: number;
+};
+
 /** Appearance of the desktop app. */
 export type UiSettings = {
   /** Density of the controls. */
@@ -2342,6 +2351,12 @@ export interface Actions {
     result: Changed;
     tier: "edit";
   };
+  /** Trims empty/non-printable margins from an image, scales it proportionally to fill the available work area, and centres it. One undo step. */
+  "document.trim_and_fit_image": {
+    params: TrimFitImageParams;
+    result: Changed;
+    tier: "edit";
+  };
   /** Changes a layer's name, mode, speed, power, passes, visibility, filling or laser mode (M3/M4). One undo step. */
   "document.update_layer": {
     params: UpdateLayerParams;
@@ -2717,6 +2732,7 @@ export const ACTION_TIERS = {
   "document.to_fkproj": "read",
   "document.transform": "edit",
   "document.translate": "edit",
+  "document.trim_and_fit_image": "edit",
   "document.update_layer": "edit",
   "fire.cancel": "safety",
   "fire.request": "machine",

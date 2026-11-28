@@ -416,6 +416,25 @@ describe('Design mode', () => {
     expect((screen.getByTestId('raster-apply') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('raster dialog: trim bounds and center dispatches document.trim_and_fit_image', async () => {
+    const { service, summary } = await mountDesign();
+    const { objects } = await service.dispatch('document.import_data', {
+      format: 'image',
+      data: '',
+      name: 'p.png',
+    });
+    await service.dispatch('document.select', { ids: objects });
+    await service.dispatch('view.open_dialog', { name: 'raster' });
+    const dialog = await screen.findByTestId('dialog-raster');
+    await fireEvent.click(within(dialog).getByTestId('raster-trim-fit'));
+    await waitFor(() =>
+      expect(service.calls.some((c) => c.action === 'document.trim_and_fit_image')).toBe(true),
+    );
+    const s = await summary();
+    const bounds = s.objects[0]!.bounds!;
+    expect(bounds[2] - bounds[0]).toBeCloseTo(400, 1);
+  });
+
   it('material test: a grid of cells on layers of their own, from the rail', async () => {
     const { service, summary } = await mountDesign();
     await fireEvent.click(document.querySelector('[data-tool="test"]')!);

@@ -273,6 +273,12 @@ interface AppDocument {
    */
   translate(params: { dx: number; dy: number; ids?: number[] | null }): { changed: boolean };
   /**
+   * Trims empty/non-printable margins from an image, scales it proportionally to fill the available work area, and centres it. One undo step.
+   *
+   * Action `document.trim_and_fit_image`, tier `edit`.
+   */
+  trimAndFitImage(params: { area_height_mm?: number | null; area_width_mm?: number | null; id: number }): { changed: boolean };
+  /**
    * Changes a layer's name, mode, speed, power, passes, visibility, filling or laser mode (M3/M4). One undo step.
    *
    * Action `document.update_layer`, tier `edit`.
