@@ -6,8 +6,14 @@ All notable changes to FreeKerf are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-28
+
 ### Added
 
+- Jog step selector: increased maximum step from 50 mm to 100 mm (`[0.1, 1, 10, 50, 100]`).
+- Frame / contour: running contour (`job.frame`) can now be aborted via `job.abort` (sends immediate Grbl jog cancel `0x85` and clears queued corners) and the Stop button is enabled while jogging.
+- Images: new `document.trim_and_fit_image` action and UI buttons in Import, Raster, and Object Inspector dialogs to trim empty/non-printable margins and scale/center the image to the maximum available work area.
+- Settings: added `ui.show_emulator` developer option in Settings -> Advanced (disabled by default, hiding the built-in emulator from the port selector and welcome screen).
 - Produce mode: a banner over the canvas offers to make the job from the design
   when none is loaded, or to update it when the design changed since it was made
   (placed as before); the job records the document revision it was planned from

@@ -79,6 +79,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="1.0.0" date="2026-11-28" type="stable">
+      <description>
+        <p>Release 1.0.0: 100 mm jog step, abortable contour framing, image margin trimming and auto-fit to work area, and emulator moved to Advanced developer settings.</p>
+      </description>
+    </release>
     <release version="0.1.2" date="2026-10-22" type="development">
       <description>
         <p>Fixes: clicking a text inside or on a shape selects it; single-line text on a fill layer is engraved as lines.</p>
