@@ -1,28 +1,43 @@
 <script lang="ts">
   // Import (design/ux.md flow 3): a file and what to do with its colours
-  // (`document.import_data`, ./import.ts); the report comes back as a toast.
+  // (`document.import_data`, ./import.ts); the report comes back as a toast. An
+  // image is selected and its raster dialog opens: how it is engraved comes next.
   import { app } from '../context';
   import type { ImportColors } from '../gen/api';
   import { t } from '../i18n/index.svelte';
   import Icon from '../lib/Icon.svelte';
   import DialogFrame from '../shell/DialogFrame.svelte';
-  import { importFile } from './import';
+  import { importFile, importFormat } from './import';
 
   let { onclose }: { onclose: () => void } = $props();
-  const { service, run } = app();
+  const { service, run, machine } = app();
   let file: File | null = $state(null);
   let colors: ImportColors = $state('keep');
+  let trimFit = $state(false);
 
   async function go() {
     const f = file;
     if (!f) return;
     await run(async () => {
       const r = await importFile(service, f.name, await f.arrayBuffer(), colors);
+      if (trimFit && importFormat(f.name) === 'image' && r.objects.length === 1) {
+        const areaW = machine.info?.settings_known ? machine.info.table_width_mm : 400;
+        const areaH = machine.info?.settings_known ? machine.info.table_height_mm : 400;
+        await service.dispatch('document.trim_and_fit_image', {
+          id: r.objects[0]!,
+          area_width_mm: areaW,
+          area_height_mm: areaH,
+        });
+      }
       onclose();
       await service.dispatch('view.toast', {
         level: r.unsupported ? 'warning' : 'ok',
         message: t('import-done', { objects: r.objects.length, layers: r.layers.length }),
       });
+      if (importFormat(f.name) === 'image' && r.objects.length === 1) {
+        await service.dispatch('document.select', { ids: r.objects });
+        await service.dispatch('view.open_dialog', { name: 'raster' });
+      }
     });
   }
 </script>
@@ -50,6 +65,13 @@
       {/each}
     </div>
   </div>
+  {#if file && importFormat(file.name) === 'image'}
+    <label class="check"
+      ><input type="checkbox" bind:checked={trimFit} data-testid="import-trim-fit" /><span
+        >{t('import-trimFit')}</span
+      ></label
+    >
+  {/if}
   {#snippet footer()}
     <button class="btn" onclick={onclose}>{t('preflight-cancel')}</button>
     <button class="btn primary" disabled={!file} data-testid="import-go" onclick={go}

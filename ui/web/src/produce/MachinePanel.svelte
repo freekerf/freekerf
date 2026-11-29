@@ -9,6 +9,7 @@
   import { t } from '../i18n/index.svelte';
   import Icon from '../lib/Icon.svelte';
   import { formatDuration, formatLength } from '../lib/format';
+  import { designJob, designJobOffer } from './design-job.svelte';
   import { JOG_STEPS, progress } from './job';
   import JogPad from './JogPad.svelte';
   import PortPermissionWarning from './PortPermissionWarning.svelte';
@@ -18,13 +19,10 @@
   const EMULATOR = '__emulator__';
 
   let ports: SerialPortInfo[] = $state([]);
-  let port = $state(EMULATOR);
+  let port = $state('');
   /** The last connection refused for permissions (also when listing said `ok`). */
   let refused: { port: string; group?: string | null } | null = $state(null);
   let fileInput: HTMLInputElement;
-  /** How the job made from the design is placed: local choices of the panel. */
-  let start: JobStart = $state('absolute');
-  let anchor: Anchor = $state('bottom_left');
   const STARTS: JobStart[] = ['absolute', 'current_position', 'user_origin'];
   /** The 3×3 grid, top row first. */
   const ANCHORS: Anchor[] = [
@@ -46,18 +44,31 @@
   const paused = $derived(machine.visual === 'hold');
   const program = $derived(machine.state?.program ?? null);
   const job = $derived(progress(m));
+  // the design changed after the job was made or loaded (the fire confirmation asks)
+  const stale = $derived(
+    designJobOffer(doc.summary?.objects.length ?? 0, doc.summary?.document_revision, program) === 'stale',
+  );
   const units = $derived(settings.ui.units);
   // the 60 Hz head stream, else the last state read
   const head = $derived(preview.head ?? m?.work_position ?? null);
   const step = $derived(settings.settings?.jog?.step_mm ?? 1);
   const continuous = $derived(settings.settings?.machine?.continuous_jog ?? false);
   const buttons = $derived(settings.settings?.buttons ?? []);
+  const showEmulator = $derived(settings.ui.show_emulator);
 
   async function listPorts() {
     ports = await service.dispatch('machine.list_ports', {});
     const saved = settings.settings?.machine?.port;
     if (saved && ports.some((p) => p.path === saved)) port = saved;
+    else if (ports.length > 0 && (!port || (port === EMULATOR && !showEmulator))) port = ports[0]!.path;
+    else if (showEmulator && !port) port = EMULATOR;
+    else if (!showEmulator && port === EMULATOR) port = '';
   }
+  $effect(() => {
+    void showEmulator;
+    if (!showEmulator && port === EMULATOR) port = ports[0]?.path ?? '';
+    else if (showEmulator && !port && ports.length === 0) port = EMULATOR;
+  });
   $effect(() => {
     void listPorts().catch(() => undefined);
   });
@@ -110,8 +121,10 @@
     <div class="field-row">
       <label for="port">{t('machine-port')}</label>
       <select id="port" bind:value={port} disabled={connected} data-testid="port">
-        <option value={EMULATOR}>{t('machine-emulator')}</option>
+        {#if showEmulator}<option value={EMULATOR}>{t('machine-emulator')}</option>{/if}
         {#each ports as p (p.path)}<option value={p.path}>{p.path}</option>{/each}
+        {#if !showEmulator && ports.length === 0}<option value="" disabled>{t('machine-noPorts')}</option
+          >{/if}
       </select>
       <button
         class="icon-btn"
@@ -124,7 +137,7 @@
       </button>
     </div>
     {#if denied}<PortPermissionWarning port={denied.port} group={denied.group} />{/if}
-    <button class="btn wide" data-testid="connect" onclick={connect}>
+    <button class="btn wide" data-testid="connect" disabled={!connected && !port} onclick={connect}>
       <Icon name={connected ? 'plugOff' : 'plug'} /><span
         >{t(connected ? 'machine-disconnect' : 'machine-connect')}</span
       >
@@ -172,8 +185,11 @@
         <span class="mini">{t('job-start')}</span>
         <div class="seg" role="radiogroup" aria-label={t('job-start')}>
           {#each STARTS as s (s)}
-            <button role="radio" aria-checked={start === s} data-start={s} onclick={() => (start = s)}
-              >{t(`job-start-${s}`)}</button
+            <button
+              role="radio"
+              aria-checked={designJob.start === s}
+              data-start={s}
+              onclick={() => (designJob.start = s)}>{t(`job-start-${s}`)}</button
             >
           {/each}
         </div>
@@ -183,20 +199,22 @@
               <button
                 class="anchor"
                 role="radio"
-                aria-checked={anchor === a}
+                aria-checked={designJob.anchor === a}
                 aria-label={t(`job-anchor-${a}`)}
                 title={t(`job-anchor-${a}`)}
                 data-anchor={a}
-                disabled={start === 'absolute'}
-                onclick={() => (anchor = a)}
+                disabled={designJob.start === 'absolute'}
+                onclick={() => (designJob.anchor = a)}
               ></button>
             {/each}
           </div>
           <button
             class="btn"
             data-testid="design-job-go"
-            onclick={() => run(() => service.dispatch('job.from_document', { start, anchor }))}
-            ><Icon name="output" /><span>{t('job-design-go')}</span></button
+            disabled={designJob.busy}
+            onclick={() => designJob.make(service, run)}
+            ><Icon name="output" /><span>{designJob.busy ? t('job-design-busy') : t('job-design-go')}</span
+            ></button
           >
         </div>
       </div>
@@ -226,6 +244,11 @@
         <dd>{job ? `${job.executed}/${job.target}` : '—'}</dd>
       </div>
     </dl>
+    {#if stale && !m?.in_program}
+      <p class="job-stale" data-testid="job-stale">
+        <Icon name="warn" /><span>{t('machine-job-stale')}</span>
+      </p>
+    {/if}
     <div class="job-actions">
       <button
         class="btn primary big"
@@ -256,7 +279,7 @@
       <button
         class="btn big danger-outline"
         data-testid="stop-job"
-        disabled={!m?.in_program}
+        disabled={!m?.in_program && m?.status !== 'Jog'}
         onclick={() => void service.dispatch('job.abort', {})}
       >
         <Icon name="stop" /><span>{t('machine-stop')}</span>

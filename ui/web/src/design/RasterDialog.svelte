@@ -11,7 +11,7 @@
   import NumField from './NumField.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
-  const { doc, service, run } = app();
+  const { doc, service, run, machine } = app();
 
   const TOOLS: RasterTool[] = ['line_to_line', 'dithering', 'passthrough', 'vectorize'];
   const DITHERS: [DitherMode, string][] = [
@@ -27,7 +27,7 @@
   ];
   const DIRECTIONS: LineDirection[] = ['horizontal', 'vertical', 'diagonal'];
   /** Wait this long after the last change before computing the preview, ms. */
-  const PREVIEW_DELAY_MS = 250;
+  const PREVIEW_DELAY_MS = 500;
 
   const target = $derived(
     doc.selected.length === 1 && doc.selected[0]!.kind === 'image' ? doc.selected[0]! : null,
@@ -35,6 +35,10 @@
   let settings: RasterSettings | null = $state(null);
   let png = $state('');
   let size = $state('');
+  /** A preview is being computed (or waits for the pause after a change). */
+  let busy = $state(false);
+  /** The latest preview asked: an older one that comes back later is dropped. */
+  let asked = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   $effect(() => {
@@ -49,15 +53,26 @@
   async function preview() {
     const id = target?.id;
     if (id === undefined || !settings) return;
-    const p = await service.dispatch('document.raster_preview', { id, settings: $state.snapshot(settings) });
-    png = `data:image/png;base64,${p.png}`;
-    size = `${p.width} × ${p.height} px`;
+    const n = ++asked;
+    busy = true;
+    try {
+      const p = await service.dispatch('document.raster_preview', {
+        id,
+        settings: $state.snapshot(settings),
+      });
+      if (n !== asked) return;
+      png = `data:image/png;base64,${p.png}`;
+      size = `${p.width} × ${p.height} px`;
+    } finally {
+      if (n === asked) busy = false;
+    }
   }
 
   /** Changes a setting and recomputes the preview after a pause. */
   function change(f: (s: RasterSettings) => void) {
     if (!settings) return;
     f(settings);
+    busy = true;
     clearTimeout(timer);
     timer = setTimeout(() => void run(preview), PREVIEW_DELAY_MS);
   }
@@ -69,6 +84,21 @@
     await run(async () => {
       await service.dispatch('document.set_raster', { id, settings: s });
       onclose();
+    });
+  }
+
+  async function trimAndFit() {
+    const id = target?.id;
+    if (id === undefined) return;
+    const areaW = machine.info?.settings_known ? machine.info.table_width_mm : 400;
+    const areaH = machine.info?.settings_known ? machine.info.table_height_mm : 400;
+    await run(async () => {
+      await service.dispatch('document.trim_and_fit_image', {
+        id,
+        area_width_mm: areaW,
+        area_height_mm: areaH,
+      });
+      await preview();
     });
   }
 </script>
@@ -184,11 +214,16 @@
       </div>
       <figure class="preview">
         {#if png}<img src={png} alt={t('raster-preview')} data-testid="raster-preview" />{/if}
-        <figcaption class="hint mono">{size}</figcaption>
+        <figcaption class="hint mono" aria-live="polite">
+          {size}{#if busy}<span data-testid="raster-busy"> · {t('raster-computing')}</span>{/if}
+        </figcaption>
       </figure>
     </div>
   {/if}
   {#snippet footer()}
+    <button class="btn" disabled={!target} data-testid="raster-trim-fit" onclick={trimAndFit}
+      ><Icon name="frame" /><span>{t('raster-trimFit')}</span></button
+    >
     <button class="btn" onclick={onclose}>{t('preflight-cancel')}</button>
     <button class="btn primary" disabled={!target || !settings} data-testid="raster-apply" onclick={apply}
       ><Icon name="check" /><span>{t('raster-apply')}</span></button
@@ -213,8 +248,12 @@
     gap: var(--fk-space-2);
     align-content: start;
   }
+  /* a tall image fits the dialog instead of growing it */
   .preview img {
-    width: 100%;
+    justify-self: center;
+    max-width: 100%;
+    max-height: 60dvh;
+    object-fit: contain;
     image-rendering: pixelated;
     background: #fff;
     border: 1px solid var(--fk-color-border);

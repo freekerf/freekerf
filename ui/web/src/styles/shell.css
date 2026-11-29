@@ -626,6 +626,13 @@ textarea {
 .banner-ico {
   color: var(--fk-color-state-alarm);
 }
+.banner.info {
+  border-color: var(--fk-color-accent);
+  background: color-mix(in srgb, var(--fk-color-accent) 12%, var(--fk-color-surface-1));
+}
+.banner.info .banner-ico {
+  color: var(--fk-color-accent);
+}
 .banner-ico .ico {
   width: 28px;
   height: 28px;
@@ -857,9 +864,6 @@ textarea {
 [data-layout='narrow'] .dock {
   border-left: 0;
   border-top: 1px solid var(--fk-color-border);
-}
-[data-layout='narrow'] .dock-tabs > [data-panel='object'] {
-  display: none;
 }
 [data-layout='narrow'] .mode-switch,
 [data-layout='narrow'] .file,
@@ -1620,9 +1624,15 @@ select {
   background: #0009;
   backdrop-filter: blur(2px);
 }
-.dlg[open] {
+/* header and footer stay in view; only the body scrolls (a tall raster preview
+   pushed Apply out of the dialog) */
+.dlg {
   display: flex;
   flex-direction: column;
+}
+.dlg > header,
+.dlg > footer {
+  flex: none;
 }
 .dlg > header {
   display: flex;
@@ -1645,6 +1655,7 @@ select {
 }
 .dlg-body {
   padding: var(--fk-space-4);
+  min-height: 0;
   overflow: auto;
   display: flex;
   flex-direction: column;
@@ -1688,6 +1699,34 @@ select {
   background: var(--fk-color-surface-0);
   border: 1px solid var(--fk-color-border);
   font-size: var(--fk-font-size-lg);
+}
+.job-stale {
+  display: flex;
+  align-items: center;
+  gap: var(--fk-space-1);
+  margin: 0;
+  color: var(--fk-color-warning);
+  font-size: var(--fk-font-size-sm);
+}
+.pre-stale {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--fk-space-2);
+  padding: var(--fk-space-3);
+  border-radius: var(--fk-radius-md);
+  border: 2px solid var(--fk-color-warning);
+  background: color-mix(in srgb, var(--fk-color-warning) 12%, var(--fk-color-surface-1));
+}
+.pre-stale-text {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fk-space-2);
+  margin: 0;
+}
+.pre-stale-text .ico {
+  flex: none;
+  color: var(--fk-color-warning);
 }
 .preflight #btnFire {
   min-width: 220px;
@@ -2008,9 +2047,6 @@ kbd {
 }
 [data-mode='produce'][data-layout='medium'] .dockrail,
 [data-mode='produce'][data-layout='medium'] .dock-close {
-  display: none;
-}
-[data-mode='produce'] .dock-tabs > [data-panel='object'] {
   display: none;
 }
 .bottombar .estop {

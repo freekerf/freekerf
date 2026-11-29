@@ -5,6 +5,7 @@
 mode-design = Projetar
 mode-produce = Produzir
 mode-narrowNote = A edição fica disponível em telas a partir de 820 px. Aqui você controla e acompanha a máquina.
+mode-locked = Há um trabalho em andamento: o modo Design volta quando ele terminar ou for parado.
 
 ## estop
 estop = PARAR
@@ -147,6 +148,7 @@ obj-dither = Pontilhado
 
 ## machine
 machine-emulator = Emulador FreeKerf (sem máquina)
+machine-noPorts = Nenhuma porta serial encontrada
 machine-refreshPorts = Procurar portas de novo
 machine-portDenied = Você não tem permissão para usar { $port }. Adicione-se ao grupo { $group } e depois saia e entre de novo na sessão.
 machine-portDeniedCopy = Copiar o comando
@@ -182,6 +184,7 @@ machine-jobOrigin-current = Posição atual
 machine-jobOrigin-user = Origem do usuário
 machine-anchor = Ponto de ancoragem
 machine-start = Iniciar
+machine-job-stale = O projeto mudou depois que este trabalho foi carregado: será gravada a versão antiga.
 machine-pause = Pausar
 machine-resume = Continuar
 machine-stop = Parar trabalho
@@ -201,6 +204,12 @@ job-anchor-bottom_left = Inferior esquerda
 job-anchor-bottom = Inferior
 job-anchor-bottom_right = Inferior direita
 job-design-go = Gerar o trabalho do projeto
+job-design-busy = Gerando o trabalho…
+job-banner-none = Nenhum trabalho carregado: o projeto ainda não está no trabalho.
+job-banner-stale = O projeto mudou desde que o trabalho foi gerado.
+job-banner-stale-file = O projeto mudou depois que { $name } foi carregado.
+job-banner-make = Gerar a partir do projeto
+job-banner-update = Atualizar a partir do projeto
 machine-elapsed = Decorrido
 machine-remaining = Restante
 machine-estimate = Estimativa
@@ -231,6 +240,10 @@ preflight-fire = Disparar laser
 preflight-wait = Disparar em { $s } s
 preflight-cancel = Cancelar
 preflight-note = Você pode pausar a qualquer momento com Esc ou parar tudo com PARAR.
+preflight-stale = O projeto mudou depois que este trabalho foi gerado: ele não é o que o projeto mostra agora.
+preflight-stale-file = O projeto mudou depois que { $name } foi carregado.
+preflight-stale-accept = Gravar este trabalho desatualizado mesmo assim
+preflight-stale-accept-file = Gravar { $name } mesmo assim
 
 ## alarm
 alarm-title = Alarme { $n }
@@ -274,6 +287,10 @@ settings-tab-machine = Máquina
 settings-tab-job = Código do trabalho
 settings-tab-safety = Segurança
 settings-tab-automation = Automação
+settings-tab-advanced = Avançado
+settings-developer = Opções de desenvolvedor
+settings-showEmulator = Exibir emulador
+settings-showEmulatorHint = Mostra o emulador interno na lista de portas e na tela inicial para testes sem máquina física.
 settings-langAuto = Automático (idioma do sistema)
 settings-firmware = Firmware
 settings-baud = Velocidade (baud)
@@ -448,6 +465,7 @@ import-colors = Cores do arquivo
 import-colors-keep = Manter as cores: uma camada por cor
 import-colors-unify = Pôr tudo na camada atual
 import-go = Importar
+import-trimFit = Cortar limites e centralizar na área disponível
 import-done = { $objects } objetos importados ({ $layers } camadas novas).
 welcome-migrateSub = Conexão, botões personalizados, materiais e contadores
 migrate-none = Nenhuma instalação do LaserGRBL foi encontrada neste computador.
@@ -476,7 +494,9 @@ raster-dir-horizontal = Horizontal
 raster-dir-vertical = Vertical
 raster-dir-diagonal = Diagonal
 raster-preview = Prévia da gravação
+raster-computing = calculando…
 raster-apply = Aplicar
+raster-trimFit = Cortar limites e centralizar
 obj-image-open = Gravação da imagem…
 
 ## material test

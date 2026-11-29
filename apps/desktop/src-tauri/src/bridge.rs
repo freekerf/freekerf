@@ -11,6 +11,15 @@ use freekerf_service::remote::{ServeOptions, endpoint, serve};
 use freekerf_service::{ActionError, ActionSpec, Caller, CallerKind, Service, Stores, Tier};
 use serde_json::Value;
 
+/// Actions slow enough (image processing, planning) to run off the window's main
+/// thread, where a synchronous command blocks the whole window. Every other action
+/// keeps the ordered `dispatch`: the window sends quick ones without waiting.
+pub const BACKGROUND_ACTIONS: &[&str] = &[
+    "document.raster_preview",
+    "document.import_data",
+    "job.from_document",
+];
+
 /// The service plus the caller the window acts as.
 #[derive(Debug, Clone)]
 pub struct Bridge {
@@ -102,13 +111,28 @@ impl Bridge {
         self.service.dispatch(&self.caller, action, params)
     }
 
+    /// Runs one of [`BACKGROUND_ACTIONS`] (the `dispatch_background` command, off
+    /// the window's main thread).
+    ///
+    /// # Errors
+    /// [`ActionError::Refused`] for any other action, else see [`ActionError`].
+    pub fn dispatch_background(&self, action: &str, params: Value) -> Result<Value, ActionError> {
+        if !BACKGROUND_ACTIONS.contains(&action) {
+            return Err(ActionError::Refused(format!(
+                "`{action}` does not run in the background"
+            )));
+        }
+        self.dispatch(action, params)
+    }
+
     /// Runs the pending laser request after the person pressed "Fire laser"
     /// (`Service::confirm_fire`). The only way the window runs a `laser` action.
     ///
     /// # Errors
-    /// No such request, countdown not over, or the action's error.
-    pub fn confirm_fire(&self, id: u64) -> Result<Value, ActionError> {
-        self.service.confirm_fire(id)
+    /// No such request, countdown not over, an out-of-date job not accepted, or
+    /// the action's error.
+    pub fn confirm_fire(&self, id: u64, accept_stale: bool) -> Result<Value, ActionError> {
+        self.service.confirm_fire(id, accept_stale)
     }
 
     /// Every action spec.
@@ -195,6 +219,24 @@ mod tests {
     }
 
     #[test]
+    fn only_slow_actions_run_in_the_background() {
+        let b = bridge();
+        let names: Vec<String> = b.catalog().into_iter().map(|s| s.name).collect();
+        for a in BACKGROUND_ACTIONS {
+            assert!(names.iter().any(|n| n == a), "{a} is not an action");
+        }
+        assert!(matches!(
+            b.dispatch_background("state.get", serde_json::json!({})),
+            Err(ActionError::Refused(_))
+        ));
+        // the same registry and checks as `dispatch`
+        assert!(matches!(
+            b.dispatch_background("document.raster_preview", serde_json::json!({"id": 99})),
+            Err(e) if !matches!(e, ActionError::Refused(_))
+        ));
+    }
+
+    #[test]
     fn laser_actions_are_refused_without_confirmation() {
         let b = bridge();
         for action in ["job.run", "machine.send", "machine.custom_code"] {
@@ -271,7 +313,7 @@ mod tests {
                 serde_json::json!({"action": "machine.send", "params": {"line": "M3"}}),
             )
             .unwrap();
-        let e = b.confirm_fire(r["id"].as_u64().unwrap()).unwrap_err();
+        let e = b.confirm_fire(r["id"].as_u64().unwrap(), false).unwrap_err();
         assert!(matches!(e, ActionError::Refused(_)), "{e:?}");
     }
 

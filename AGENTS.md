@@ -121,6 +121,17 @@ release train, and a push to `stable` with a new version tags it and drafts the
 release. A change to those jobs or to `packaging/` is tried with a manual run of
 the workflow on its branch.
 
+**Before opening a PR to `stable`** (release train):
+
+```sh
+cargo xtask check-docs && cargo xtask check-layers
+cargo deny check advisories                                   # if cargo-deny is installed; on updates, re-run update-sources.sh
+python3 -I packaging/flatpak/check-sources.py                 # if stale, run packaging/flatpak/update-sources.sh
+npm --prefix ui/web run format:check && npm --prefix ui/web run lint && npm --prefix ui/web run check && npm --prefix ui/web test
+```
+
+Also review `ui/web/tests/e2e/specs/` whenever changing default UI settings or flows (E2E runs on CI in `native.yml`, not in `vitest`), and ensure `Cargo.toml`, `apps/desktop/src-tauri/tauri.conf.json`, `packaging/linux/io.github.freekerf.FreeKerf.metainfo.xml` and `CHANGELOG.md` agree on the new version.
+
 **Windows**: `.gitattributes` keeps every text file LF in the checkout, whatever
 `core.autocrlf` says (binaries are listed there as `binary`). A CRLF checkout makes
 `cargo xtask check-docs` report every generated file as stale and Prettier flag

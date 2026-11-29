@@ -39,6 +39,7 @@ describe('Produce mode on the emulator', () => {
   it('runs a job only after the fire confirmation, to the end', async () => {
     await loadProgram('square.nc', SQUARE);
     await waitForText('program-name', 'square.nc');
+    await expect(byTestId('start')).toBeEnabled({ wait: 10_000 });
     await byTestId('start').click();
     const fire = await byTestId('fire');
     await fire.waitForDisplayed();
@@ -53,6 +54,7 @@ describe('Produce mode on the emulator', () => {
   });
 
   it('cancelling the confirmation runs nothing', async () => {
+    await expect(byTestId('start')).toBeEnabled({ wait: 10_000 });
     await byTestId('start').click();
     await byTestId('fire-cancel').click();
     await expect(byTestId('dialog-fire_confirmation')).not.toBeExisting();

@@ -498,13 +498,9 @@ impl Builder<'_> {
             "ARC" => {
                 let a1 = e.double(50, 0.0)?;
                 let a2 = e.double(51, 360.0)?;
-                let mut sweep = a2 - a1;
-                while sweep <= 0.0 {
-                    sweep += 360.0;
-                }
-                while sweep > 360.0 {
-                    sweep -= 360.0;
-                }
+                let Some(sweep) = wrap_sweep(a2 - a1, 360.0, 0.0, 360.0) else {
+                    return Ok(()); // an angle that is not a number: nothing to draw
+                };
                 self.begin();
                 let (cx, cy, r) = (e.double(10, 0.0)?, e.double(20, 0.0)?, e.double(40, 0.0)?);
                 self.arc_to(&ocs, cx, cy, r, a1 * PI / 180.0, sweep * PI / 180.0, true);
@@ -601,13 +597,9 @@ impl Builder<'_> {
         let (nx, ny) = (-nz * my * ratio, nz * mx * ratio);
         let p1 = e.double(41, 0.0)?;
         let p2 = e.double(42, 2.0 * PI)?;
-        let mut sweep = p2 - p1;
-        while sweep <= 1e-9 {
-            sweep += 2.0 * PI;
-        }
-        while sweep > 2.0 * PI + 1e-9 {
-            sweep -= 2.0 * PI;
-        }
+        let Some(sweep) = wrap_sweep(p2 - p1, 2.0 * PI, 1e-9, 2.0 * PI + 1e-9) else {
+            return Ok(()); // a parameter that is not a number: nothing to draw
+        };
         let full = (sweep - 2.0 * PI).abs() < 1e-6;
         let major = (mx * mx + my * my).sqrt();
         let segments = self.segments(major, sweep);
@@ -800,6 +792,28 @@ impl Builder<'_> {
     }
 }
 
+/// Brings a sweep into `(low, high]` by whole periods, as LaserGRBL's loops do.
+/// Far from that range (the fuzzer's 3e16 rad), subtracting one period no longer
+/// changes the value and those loops never end: such sweeps are reduced with
+/// `rem_euclid` first. `None` for an infinite or NaN sweep.
+fn wrap_sweep(sweep: f64, period: f64, low: f64, high: f64) -> Option<f64> {
+    if !sweep.is_finite() {
+        return None;
+    }
+    let mut s = if sweep.abs() > 16.0 * period {
+        sweep.rem_euclid(period)
+    } else {
+        sweep
+    };
+    while s <= low {
+        s += period;
+    }
+    while s > high {
+        s -= period;
+    }
+    Some(s)
+}
+
 /// De Boor's algorithm in homogeneous coordinates.
 fn de_boor(p: usize, knots: &[f64], w: &[f64], xs: &[f64], ys: &[f64], span: usize, u: f64) -> (f64, f64) {
     let mut d: Vec<[f64; 3]> = (0..=p)
@@ -893,6 +907,33 @@ mod tests {
             "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nLAYER\n2\nRED\n62\n1\n0\nLAYER\n2\nOFF\n62\n-3\n0\nENDSEC\n0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n2\nB\n10\n0\n20\n0\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n1\n21\n0\n0\nENDBLK\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n{entities}0\nENDSEC\n0\nEOF\n"
         )
         .into_bytes()
+    }
+
+    #[test]
+    fn huge_or_infinite_sweeps_end() {
+        // found by the fuzzer: 3e16 - 2*PI == 3e16, so wrapping by one period never ended
+        let bytes = dxf(concat!(
+            "0\nELLIPSE\n10\n0\n20\n0\n11\n8\n21\n0\n40\n0.25\n41\n0\n42\n30141592653589793\n",
+            "0\nARC\n10\n0\n20\n0\n40\n1\n50\n0\n51\n1e300\n",
+            "0\nELLIPSE\n10\n0\n20\n0\n11\n2\n21\n0\n40\n0.5\n42\ninf\n",
+            "0\nARC\n10\n0\n20\n0\n40\n1\n50\nNaN\n",
+        ));
+        // whether "inf" and "NaN" parse or are refused, the import returns
+        let _ = import(&bytes, &DxfOptions::default());
+        assert_eq!(
+            wrap_sweep(3e16, 2.0 * PI, 1e-9, 2.0 * PI + 1e-9).map(|s| s > 0.0 && s <= 2.0 * PI + 1e-9),
+            Some(true)
+        );
+        assert_eq!(
+            wrap_sweep(-1e300, 360.0, 0.0, 360.0).map(|s| s > 0.0 && s <= 360.0),
+            Some(true)
+        );
+        assert_eq!(wrap_sweep(f64::INFINITY, 360.0, 0.0, 360.0), None);
+        assert_eq!(wrap_sweep(f64::NAN, 360.0, 0.0, 360.0), None);
+        // small sweeps as before: (0, 360]
+        assert_eq!(wrap_sweep(-90.0, 360.0, 0.0, 360.0), Some(270.0));
+        assert_eq!(wrap_sweep(0.0, 360.0, 0.0, 360.0), Some(360.0));
+        assert_eq!(wrap_sweep(720.0, 360.0, 0.0, 360.0), Some(360.0));
     }
 
     #[test]

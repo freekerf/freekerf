@@ -471,6 +471,11 @@ export type FireSummary = {
   lines?: number | null;
   /** Program name, if a program is involved. */
   program?: string | null;
+  /**
+   * `job.run` only: the design changed after the job was loaded, and where the
+   * job came from. The person must accept running it as it is.
+   */
+  stale?: JobSource | null;
 };
 
 /** Firmware family. */
@@ -549,6 +554,14 @@ export type FontPreviewParams = {
 export type FrameParams = {
   /** Feed in mm/min (default: the jog setting). */
   feed_mm_min?: number | null;
+};
+
+/** The document a job was planned from. */
+export type FromDocument = {
+  /** Which point of its box goes to the start point. */
+  anchor: Anchor;
+  /** Where it starts. */
+  start: JobStart;
 };
 
 /** `job.from_document`. */
@@ -831,6 +844,9 @@ export type JobSettings = {
   /** Between passes. */
   passes?: string;
 };
+
+/** Where a loaded job came from. */
+export type JobSource = "design" | "file";
 
 /** Where a job made from the document starts (design/ux.md flow 3). */
 export type JobStart = "absolute" | "current_position" | "user_origin";
@@ -1244,7 +1260,11 @@ export type OverrideParams = {
   rapid: number;
 };
 
-/** Panels of the dock (wide layout) or the drawers (medium layout). */
+/**
+ * Panels of the dock (wide layout) or the drawers (medium layout). The layers and
+ * the inspector exist only in the Design mode, the machine and the console only
+ * in Produce.
+ */
 export type Panel = "layers" | "object" | "machine" | "console";
 
 export type PanelParams = {
@@ -1316,10 +1336,21 @@ export type PortAccess = "ok" | "denied";
 
 /** Summary of the loaded program. */
 export type ProgramInfo = {
+  /**
+   * The document's revision when the job was planned or loaded
+   * (`session.snapshot`'s `document_revision`): another one now, with objects
+   * in the design, means the job is out of date.
+   */
+  document_revision: number;
   /** `[xmin, ymin, xmax, ymax]` where the laser burns. */
   drawing_range?: [number, number, number, number] | null;
   /** Estimated time, ms. */
   estimated_ms: number;
+  /**
+   * Planned from the document (`job.from_document`): placed how; `None` for
+   * G-code loaded as such.
+   */
+  from_document?: FromDocument | null;
   /** Commands. */
   lines: number;
   /** Name. */
@@ -1819,6 +1850,15 @@ export type TranslateParams = {
   ids?: number[] | null;
 };
 
+export type TrimFitImageParams = {
+  /** Available work area height in mm (default 400). */
+  area_height_mm?: number | null;
+  /** Available work area width in mm (default 400). */
+  area_width_mm?: number | null;
+  /** Id of an image object. */
+  id: number;
+};
+
 /** Appearance of the desktop app. */
 export type UiSettings = {
   /** Density of the controls. */
@@ -1837,6 +1877,8 @@ export type UiSettings = {
   high_contrast?: boolean;
   /** Language: `auto` (the system's) or a locale of `ui/i18n` (`en`, `pt-BR`, `de`...). */
   language?: string;
+  /** Show the built-in machine emulator in the UI (developer option, hidden by default). */
+  show_emulator?: boolean;
   /** Theme. */
   theme?: Theme;
   /** Units shown. */
@@ -1922,6 +1964,11 @@ export type ViewState = {
   mode: Mode;
   /** Active panel of the dock. */
   panel: Panel;
+  /**
+   * A job is running or paused: the view stays in the Produce mode
+   * (`view.set_mode` to design is refused). Set by the service.
+   */
+  produce_locked?: boolean;
   /** Toasts, oldest first (at most [`MAX_TOASTS`]). */
   toasts: Toast[];
   /** Active tool of the Design mode. */
@@ -2306,6 +2353,12 @@ export interface Actions {
     result: Changed;
     tier: "edit";
   };
+  /** Trims empty/non-printable margins from an image, scales it proportionally to fill the available work area, and centres it. One undo step. */
+  "document.trim_and_fit_image": {
+    params: TrimFitImageParams;
+    result: Changed;
+    tier: "edit";
+  };
   /** Changes a layer's name, mode, speed, power, passes, visibility, filling or laser mode (M3/M4). One undo step. */
   "document.update_layer": {
     params: UpdateLayerParams;
@@ -2318,7 +2371,7 @@ export interface Actions {
     result: null;
     tier: "safety";
   };
-  /** Asks to run a laser action: it opens the fire confirmation (checklist and countdown) and runs only when a person confirms on screen. Returns the pending request. */
+  /** Asks to run a laser action: it switches to the Produce mode and opens the fire confirmation (checklist and countdown); the action runs only when a person confirms on screen. Returns the pending request. */
   "fire.request": {
     params: FireRequestParams;
     result: FireRequest;
@@ -2600,13 +2653,13 @@ export interface Actions {
     result: Changed;
     tier: "ui";
   };
-  /** Shows a panel of the dock (`layers`, `object`, `machine`, `console`; opens the drawer in the medium layout). */
+  /** Shows a panel of the dock (`layers`, `object`, `machine`, `console`; opens the drawer in the medium layout). It switches to the panel's mode: Design for the layers and the inspector (refused while a job runs), Produce for the machine and the console. */
   "view.open_panel": {
     params: PanelParams;
     result: Changed;
     tier: "ui";
   };
-  /** Switches between design and produce (produce shows the machine panel). */
+  /** Switches between design and produce (produce shows the machine panel). Refused for design while a job runs or is paused. */
   "view.set_mode": {
     params: ModeParams;
     result: Changed;
@@ -2681,6 +2734,7 @@ export const ACTION_TIERS = {
   "document.to_fkproj": "read",
   "document.transform": "edit",
   "document.translate": "edit",
+  "document.trim_and_fit_image": "edit",
   "document.update_layer": "edit",
   "fire.cancel": "safety",
   "fire.request": "machine",

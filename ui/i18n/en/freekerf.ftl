@@ -5,6 +5,7 @@
 mode-design = Design
 mode-produce = Produce
 mode-narrowNote = Editing is available on screens from 820 px wide. Here you control and watch the machine.
+mode-locked = A job is running: the Design mode opens again when it ends or is stopped.
 
 ## estop
 estop = STOP
@@ -147,6 +148,7 @@ obj-dither = Dithering
 
 ## machine
 machine-emulator = FreeKerf emulator (no machine)
+machine-noPorts = No serial ports found
 machine-refreshPorts = Look for ports again
 machine-portDenied = You don't have permission to use { $port }. Add yourself to the { $group } group, then log out and back in.
 machine-portDeniedCopy = Copy the command
@@ -182,6 +184,7 @@ machine-jobOrigin-current = Current position
 machine-jobOrigin-user = User origin
 machine-anchor = Anchor point
 machine-start = Start
+machine-job-stale = The design changed after this job was loaded: it will burn the old version.
 machine-pause = Pause
 machine-resume = Resume
 machine-stop = Stop job
@@ -201,6 +204,12 @@ job-anchor-bottom_left = Bottom left
 job-anchor-bottom = Bottom
 job-anchor-bottom_right = Bottom right
 job-design-go = Make the job from the design
+job-design-busy = Making the job…
+job-banner-none = No job loaded: the design is not in the job yet.
+job-banner-stale = The design changed since the job was made.
+job-banner-stale-file = The design changed since { $name } was loaded.
+job-banner-make = Make from the design
+job-banner-update = Update from the design
 machine-elapsed = Elapsed
 machine-remaining = Remaining
 machine-estimate = Estimate
@@ -231,6 +240,10 @@ preflight-fire = Fire laser
 preflight-wait = Fire in { $s } s
 preflight-cancel = Cancel
 preflight-note = You can pause at any time with Esc or stop everything with STOP.
+preflight-stale = The design changed after this job was made: it is not what the design shows now.
+preflight-stale-file = The design changed after { $name } was loaded.
+preflight-stale-accept = Burn this out-of-date job anyway
+preflight-stale-accept-file = Burn { $name } anyway
 
 ## alarm
 alarm-title = Alarm { $n }
@@ -274,6 +287,10 @@ settings-tab-machine = Machine
 settings-tab-job = Job code
 settings-tab-safety = Safety
 settings-tab-automation = Automation
+settings-tab-advanced = Advanced
+settings-developer = Developer options
+settings-showEmulator = Show emulator
+settings-showEmulatorHint = Shows the built-in emulator in the port selector and welcome screen for testing without a physical machine.
 settings-langAuto = Automatic (system language)
 settings-firmware = Firmware
 settings-baud = Speed (baud)
@@ -448,6 +465,7 @@ import-colors = Colours of the file
 import-colors-keep = Keep the colours: one layer per colour
 import-colors-unify = Put everything on the current layer
 import-go = Import
+import-trimFit = Trim margins and center in available area
 import-done = Imported { $objects } objects ({ $layers } new layers).
 welcome-migrateSub = Connection, custom buttons, materials and counters
 migrate-none = No LaserGRBL installation was found on this computer.
@@ -476,7 +494,9 @@ raster-dir-horizontal = Horizontal
 raster-dir-vertical = Vertical
 raster-dir-diagonal = Diagonal
 raster-preview = Preview of the engraving
+raster-computing = computing…
 raster-apply = Apply
+raster-trimFit = Trim bounds and center
 obj-image-open = Image engraving…
 
 ## material test

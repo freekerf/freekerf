@@ -41,6 +41,21 @@ interface FakeObject {
   origin?: [number, number];
   /** Images: the raster dialog's settings (the frame is the outline). */
   raster?: RasterSettings;
+  /** Images imported from a PNG: the file, base64 (the fake's preview). */
+  png?: string;
+}
+
+/** Width and height of a PNG given as base64 (its IHDR), none for other files. */
+export function pngSize(base64: string): [number, number] | null {
+  const head = atob(base64.slice(0, 32));
+  if (head.length < 24 || !head.startsWith('\x89PNG')) return null;
+  const u32 = (i: number) =>
+    ((head.charCodeAt(i) << 24) |
+      (head.charCodeAt(i + 1) << 16) |
+      (head.charCodeAt(i + 2) << 8) |
+      head.charCodeAt(i + 3)) >>>
+    0;
+  return [u32(16), u32(20)];
 }
 
 /** The Rust defaults of `RasterSettings`. */
@@ -320,6 +335,16 @@ export class FakeDocument {
   private pastes = 0;
   private redoStack: Step[] = [];
   private documentRevision = 0;
+
+  /** The revision of the last change to the document (a job made from it records it). */
+  get revisionOfDocument(): number {
+    return this.documentRevision;
+  }
+
+  /** Objects in the document (a job is out of date only when the design has some). */
+  get objectCount(): number {
+    return this.doc.objects.length;
+  }
   readonly calls: { action: string; params: unknown }[] = [];
   /** What `migrate.detect` finds (tests change it). */
   migration = { found: true, path: '/home/user/.wine/drive_c/users/user/AppData/Roaming/LaserGRBL' };
@@ -907,7 +932,9 @@ export class FakeDocument {
     },
     'document.import_data': (p) => {
       if (p.format === 'image') {
-        // a 40 × 30 mm image on a layer of its own
+        // on a layer of its own: a PNG at 10 px/mm (its pixels are the preview), other files 40 × 30 mm
+        const png = p.data ? pngSize(p.data) : null;
+        const [w, h] = png ? [png[0] / 10, png[1] / 10] : [40, 30];
         const before = this.doc.layers.map((l) => l.id);
         const id = this.edit('import', (d) => {
           const layer = Math.max(0, ...d.layers.map((l) => l.id)) + 1;
@@ -918,9 +945,10 @@ export class FakeDocument {
             layer,
             name: p.name ?? '',
             kind: 'image',
-            paths: [rectPath(0, 0, 40, 30)],
+            paths: [rectPath(0, 0, w, h)],
             transform: IDENTITY,
             raster: defaultRaster(),
+            ...(png ? { png: p.data! } : {}),
           });
           return oid;
         });
@@ -977,11 +1005,42 @@ export class FakeDocument {
       const o = this.image(p.id, 'document.raster_preview');
       const s = p.settings ?? o.raster!;
       if (!(s.lines_per_mm > 0)) throw invalid('document.raster_preview', 'lines_per_mm must be positive');
+      const [x0, y0, x1, y1] = this.bounds(o)!;
       return {
-        png: WHITE_PNG,
-        width: Math.round(40 * s.lines_per_mm),
-        height: Math.round(30 * s.lines_per_mm),
+        png: o.png ?? WHITE_PNG,
+        width: Math.round((x1 - x0) * s.lines_per_mm),
+        height: Math.round((y1 - y0) * s.lines_per_mm),
       };
+    },
+    'document.trim_and_fit_image': (p) => {
+      const areaW = p.area_width_mm ?? 400;
+      const areaH = p.area_height_mm ?? 400;
+      if (!(areaW > 0 && areaH > 0)) {
+        throw invalid('document.trim_and_fit_image', 'area_width_mm and area_height_mm must be positive');
+      }
+      const changed = this.edit('trim and fit image', () => {
+        const o = this.image(p.id, 'document.trim_and_fit_image');
+        const [x0, y0, x1, y1] = this.bounds(o)!;
+        const w = Math.max(1, x1 - x0);
+        const h = Math.max(1, y1 - y0);
+        const scale = Math.min(areaW / w, areaH / h);
+        const newW = w * scale;
+        const newH = h * scale;
+        const nx0 = (areaW - newW) / 2;
+        const ny0 = (areaH - newH) / 2;
+        o.paths = [
+          [
+            [nx0, ny0],
+            [nx0 + newW, ny0],
+            [nx0 + newW, ny0 + newH],
+            [nx0, ny0 + newH],
+            [nx0, ny0],
+          ],
+        ];
+        o.transform = [1, 0, 0, 1, 0, 0];
+        return true;
+      });
+      return { changed };
     },
     'document.material_test': (p) => {
       const range = (r: { from: number; to: number; steps: number }) =>

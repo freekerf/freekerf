@@ -22,9 +22,10 @@ for the Design mode screens until M2 lands.
 | Tauri command | Does |
 | --- | --- |
 | `dispatch(action, params)` | runs an action of the registry ([actions.md](actions.md)) and returns its JSON result or an `ActionError` |
+| `dispatch_background(action, params)` | the same for the slow actions only (`document.raster_preview`, `document.import_data`, `job.from_document`: `BACKGROUND_ACTIONS` in the bridge and in `ui/web/src/ipc/tauri.ts`), on a worker thread: a synchronous command runs on the main thread and blocks the window until it returns. The other actions keep `dispatch`, which runs them in the order the window sends them |
 | `catalog()` | the action specs (name, tier, parameter and result schemas) |
 | `subscribe(events)` | streams service events (`EventMessage` JSON) on a Tauri channel |
-| `confirm_fire(id)` | the Fire laser button: runs the pending laser request after its countdown ([fire-confirmation.md](fire-confirmation.md)) |
+| `confirm_fire(id, acceptStale?)` | the Fire laser button: runs the pending laser request after its countdown; `acceptStale` when the person accepted an out-of-date job ([fire-confirmation.md](fire-confirmation.md)) |
 | `preview()` | the tool path of the loaded program, raw bytes ([canvas.md](canvas.md)) |
 | `subscribe_head(frames)` | head frames, raw 24 bytes, up to 60 Hz ([canvas.md](canvas.md)) |
 | `document_geometry()` | the document's drawable geometry, raw bytes ([canvas.md](canvas.md)) |
@@ -53,6 +54,32 @@ for the Design mode screens until M2 lands.
   has no file system, shell or network access of its own. The content security
   policy only allows the app's own resources and the IPC.
 - The app makes no network calls (no telemetry, no update checks).
+
+## Logs
+
+Each run writes `freekerf.log` in the `logs` folder of the data directory
+(`%APPDATA%\FreeKerf\freekerf\data\logs` on Windows,
+`~/.local/share/freekerf/logs` on Linux,
+`~/Library/Application Support/org.FreeKerf.freekerf/logs` on macOS;
+`$FREEKERF_HOME/logs` when set). The logs of the five runs before are kept as
+`freekerf.1.log` (the latest) to `freekerf.5.log`, and a file past 20 MB is
+rotated the same way while the app runs. The log stays on the computer: the app
+never sends it anywhere.
+
+What the file records by default (`info,freekerf_machine=debug`):
+
+- the start (version, system, process id) and the end of the run;
+- every action of tier `safety`, `machine` or `laser`, with its caller and its
+  parameters (cut after 300 characters), confirmed laser actions, and every
+  failed action with its error;
+- the link (connected, disconnected), machine status changes, job start and end,
+  issues, and each console row: commands sent (`> G0 X10`), answers (`< ok`,
+  `< error:22: …`) and board messages (alarms, settings);
+- any panic, with its place, thread and backtrace. A Windows release build has no
+  console, so this is the only place a crash is written.
+
+`RUST_LOG` replaces that filter (`RUST_LOG=debug` adds every action); standard
+error shows warnings and errors, or `RUST_LOG` when set. Times are UTC.
 
 ## Types
 
@@ -269,7 +296,7 @@ must exist whenever the desktop crate builds with it. `bundle.macOS` in
   Run:
 
   ```bash
-  cargo install tauri-driver --locked          # once; Linux also needs webkit2gtk-driver
+  cargo install tauri-driver --locked          # once; Linux also needs webkit2gtk-driver (webkitgtk-webdriver on Ubuntu 26.04+)
   cd ui/web && npm run build
   cargo build -p freekerf-desktop --features custom-protocol
   xvfb-run -a npm run test:e2e                 # or without xvfb-run on a desktop

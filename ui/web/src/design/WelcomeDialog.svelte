@@ -9,7 +9,7 @@
   import DialogFrame from '../shell/DialogFrame.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
-  const { service, run } = app();
+  const { service, run, settings } = app();
 
   type Step = 'home' | 'migrate' | 'ready';
   let step: Step = $state('home');
@@ -63,9 +63,12 @@
         <button class="wel-card" data-testid="welcome-migrate" onclick={migrate}
           ><Icon name="import" /><b>{t('welcome-migrate')}</b><small>{t('welcome-migrateSub')}</small></button
         >
-        <button class="wel-card" data-testid="welcome-explore" onclick={explore}
-          ><Icon name="sparkle" /><b>{t('welcome-explore')}</b><small>{t('machine-emulator')}</small></button
-        >
+        {#if settings.ui.show_emulator}
+          <button class="wel-card" data-testid="welcome-explore" onclick={explore}
+            ><Icon name="sparkle" /><b>{t('welcome-explore')}</b><small>{t('machine-emulator')}</small
+            ></button
+          >
+        {/if}
       </div>
       <div class="wel-foot">
         <p class="wel-origin">{t('welcome-origin')}</p>

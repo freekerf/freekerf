@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import App from '../App.svelte';
 import { FakeService } from '../dev/fake-service';
 import { projections } from '../start';
+import { designJob } from './design-job.svelte';
 
 async function mountConnected() {
   const service = new FakeService();
@@ -53,6 +54,52 @@ describe('Produce mode', () => {
     expect(screen.getByTestId('job-estimate').textContent).not.toBe('—');
   });
 
+  it('offers to make the job from the design, then to update it when the design changes', async () => {
+    const { service, props } = await mountConnected();
+    await service.dispatch('view.set_mode', { mode: 'produce' });
+    await props.view.refresh();
+    expect(screen.queryByTestId('job-banner')).toBeNull(); // nothing designed
+    await service.dispatch('document.add_shape', { shape: 'rect', x: 0, y: 0, width: 20, height: 10 });
+    await props.doc.refresh();
+    const banner = await screen.findByTestId('job-banner');
+    expect(banner.dataset.offer).toBe('none');
+    // made with the machine panel's choices
+    await fireEvent.click(screen.getByTestId('job-banner-go'));
+    await waitFor(() =>
+      expect(service.lastJobPlacement).toEqual({ start: designJob.start, anchor: designJob.anchor }),
+    );
+    await props.machine.refresh();
+    await waitFor(() => expect(screen.queryByTestId('job-banner')).toBeNull());
+    // the design changes: update it, placed as it was
+    const placed = service.lastJobPlacement;
+    designJob.start = 'absolute';
+    await service.dispatch('document.add_shape', { shape: 'rect', x: 30, y: 0, width: 5, height: 5 });
+    await props.doc.refresh();
+    await waitFor(() => expect(screen.getByTestId('job-banner').dataset.offer).toBe('stale'));
+    service.lastJobPlacement = null;
+    await fireEvent.click(screen.getByTestId('job-banner-go'));
+    await waitFor(() => expect(service.lastJobPlacement).toEqual(placed));
+    await props.machine.refresh();
+    await waitFor(() => expect(screen.queryByTestId('job-banner')).toBeNull());
+    // a G-code file is not the design's job: no offer
+    await service.dispatch('document.add_shape', { shape: 'rect', x: 40, y: 0, width: 5, height: 5 });
+    await service.dispatch('job.load_text', { name: 'part.nc', gcode: 'G0 X1\n' });
+    await Promise.all([props.doc.refresh(), props.machine.refresh()]);
+    await waitFor(() => expect(screen.getByTestId('program-name').textContent).toContain('part.nc'));
+    expect(screen.queryByTestId('job-banner')).toBeNull();
+    // the design changes after the file was loaded: make the job from the design
+    await service.dispatch('document.add_shape', { shape: 'rect', x: 50, y: 0, width: 5, height: 5 });
+    await props.doc.refresh();
+    const stale = await screen.findByTestId('job-banner');
+    expect(stale.dataset.offer).toBe('stale');
+    expect(stale.textContent).toContain('part.nc');
+    service.lastJobPlacement = null;
+    await fireEvent.click(screen.getByTestId('job-banner-go'));
+    await waitFor(() =>
+      expect(service.lastJobPlacement).toEqual({ start: designJob.start, anchor: designJob.anchor }),
+    );
+  });
+
   it('jogs one step per press with the selected step', async () => {
     const { service } = await mountConnected();
     const n = screen.getByTestId('jogpad').querySelector('[data-jog="N"]')!;
@@ -92,6 +139,17 @@ describe('Produce mode', () => {
       action: 'machine.overrides',
       params: { feed: 100, rapid: 100, power: 60 },
     });
+  });
+
+  it('stop-job is enabled while jogging (e.g. framing) and dispatches job.abort', async () => {
+    const { service, props } = await mountConnected();
+    expect((screen.getByTestId('stop-job') as HTMLButtonElement).disabled).toBe(true);
+    service.state.machine.status = 'Jog';
+    await props.machine.refresh();
+    const stopBtn = screen.getByTestId('stop-job') as HTMLButtonElement;
+    expect(stopBtn.disabled).toBe(false);
+    await fireEvent.click(stopBtn);
+    expect(actions(service).at(-1)).toBe('job.abort');
   });
 
   it('Start never dispatches a laser action: it asks for the confirmation', async () => {

@@ -17,7 +17,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::session::{Mode, Session, Snapshot, ViewState, Viewport};
-use crate::view::{Dialog, Panel, ToastLevel, Tool, ViewCommand};
+use crate::view::{Dialog, Panel, ToastLevel, Tool, ViewCommand, ViewError};
 use crate::{ActionError, NoParams, Registry, RegistryError, Tier};
 
 /// A registry context that holds a session.
@@ -39,13 +39,15 @@ fn failed(e: impl std::fmt::Display) -> ActionError {
 /// Applies a view command to the session's view; returns a new toast's id.
 ///
 /// # Errors
-/// An invalid viewport or an empty toast.
+/// An invalid viewport or an empty toast; refused: the Design mode while a job
+/// runs.
 pub fn view_cmd<C: SessionHost>(c: &C, cmd: ViewCommand) -> Result<Option<u64>, ActionError> {
     let mut s = lock(c);
     let mut v = s.view().clone();
-    let r = v
-        .apply(cmd)
-        .map_err(|e| ActionError::InvalidParams(e.to_string()))?;
+    let r = v.apply(cmd).map_err(|e| match e {
+        ViewError::ModeLocked => ActionError::Refused(e.to_string()),
+        _ => ActionError::InvalidParams(e.to_string()),
+    })?;
     s.change_view(|view| *view = v);
     Ok(r)
 }
@@ -938,6 +940,19 @@ struct RasterPreviewParams {
     /// Settings to try (default: the image's own).
     #[serde(default)]
     settings: Option<RasterSettings>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct TrimFitImageParams {
+    /// Id of an image object.
+    id: u64,
+    /// Available work area width in mm (default 400).
+    #[serde(default)]
+    area_width_mm: Option<f64>,
+    /// Available work area height in mm (default 400).
+    #[serde(default)]
+    area_height_mm: Option<f64>,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -2135,6 +2150,48 @@ pub fn register_session_actions<C: SessionHost>(r: &mut Registry<C>) -> Result<(
         },
     )?;
     r.register(
+        "document.trim_and_fit_image",
+        "Trims empty/non-printable margins from an image, scales it proportionally to fill the available work area, and centres it. One undo step.",
+        Tier::Edit,
+        |c: &C, p: TrimFitImageParams| {
+            let area_w = p.area_width_mm.unwrap_or(400.0);
+            let area_h = p.area_height_mm.unwrap_or(400.0);
+            if !(area_w.is_finite() && area_w > 0.0 && area_h.is_finite() && area_h > 0.0) {
+                return Err(ActionError::InvalidParams(
+                    "area_width_mm and area_height_mm must be positive".into(),
+                ));
+            }
+            let changed = lock(c).edit("trim and fit image", |d, _| {
+                image_of(d, p.id)?;
+                let obj = d
+                    .object_mut(ObjectId(p.id))
+                    .ok_or_else(|| ActionError::InvalidParams(format!("no object {}", p.id)))?;
+                let ObjectKind::Image(img) = &mut obj.kind else {
+                    return Ok(false);
+                };
+                let decoded = freekerf_planner::image::decode(&img.data).map_err(failed)?;
+                let edited = freekerf_raster::processor::apply_edits(&decoded, &img.edits);
+                let trimmed = freekerf_raster::processor::trim_printable(&edited);
+                let png = trimmed.encode_png().map_err(failed)?;
+                let tw = f64::from(trimmed.width().max(1));
+                let th = f64::from(trimmed.height().max(1));
+                let scale = (area_w / tw).min(area_h / th);
+                let new_w = tw * scale;
+                let new_h = th * scale;
+                img.data = ImageData::Encoded {
+                    media_type: "image/png".into(),
+                    bytes: Bytes(png),
+                };
+                img.edits.clear();
+                img.size_mm = [new_w, new_h];
+                img.position = Point::new((area_w - new_w) / 2.0, (area_h - new_h) / 2.0);
+                obj.transform = Matrix::IDENTITY;
+                Ok::<_, ActionError>(true)
+            })?;
+            Ok(Changed { changed })
+        },
+    )?;
+    r.register(
         "document.material_test",
         "Draws a material test (design/ux.md flow 6): a grid of cells, power rising by row and speed by column, each cell on a layer of its own with that power and speed, labelled in single-stroke text on a layer of low power. One undo step.",
         Tier::Edit,
@@ -2345,7 +2402,7 @@ pub fn register_session_actions<C: SessionHost>(r: &mut Registry<C>) -> Result<(
     )?;
     r.register(
         "view.set_mode",
-        "Switches between design and produce (produce shows the machine panel).",
+        "Switches between design and produce (produce shows the machine panel). Refused for design while a job runs or is paused.",
         Tier::Ui,
         |c: &C, p: ModeParams| view_unit(c, ViewCommand::SetMode(p.mode)),
     )?;
@@ -2357,7 +2414,7 @@ pub fn register_session_actions<C: SessionHost>(r: &mut Registry<C>) -> Result<(
     )?;
     r.register(
         "view.open_panel",
-        "Shows a panel of the dock (`layers`, `object`, `machine`, `console`; opens the drawer in the medium layout).",
+        "Shows a panel of the dock (`layers`, `object`, `machine`, `console`; opens the drawer in the medium layout). It switches to the panel's mode: Design for the layers and the inspector (refused while a job runs), Produce for the machine and the console.",
         Tier::Ui,
         |c: &C, p: PanelParams| view_unit(c, ViewCommand::OpenPanel(p.name)),
     )?;
@@ -3487,8 +3544,11 @@ mod tests {
         let d = |name: &str, p: Value| r.dispatch(&h, &user, name, p);
         d("view.set_mode", json!({"mode": "design"})).unwrap();
         d("view.set_tool", json!({"tool": "rect"})).unwrap();
+        // the console belongs to the Produce mode
         d("view.open_panel", json!({"name": "console"})).unwrap();
+        assert_eq!(d("view.get", Value::Null).unwrap()["mode"], "produce");
         d("view.close_panel", json!({"name": "console"})).unwrap();
+        d("view.set_mode", json!({"mode": "design"})).unwrap();
         d("view.open_panel", json!({"name": "layers"})).unwrap();
         assert!(d("view.open_panel", json!({"name": "nope"})).is_err());
         d("view.set_viewport", json!({"center": [10.0, 20.0], "zoom": 4.0})).unwrap();

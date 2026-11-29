@@ -6,6 +6,45 @@ All notable changes to FreeKerf are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-28
+
+### Added
+
+- Jog step selector: increased maximum step from 50 mm to 100 mm (`[0.1, 1, 10, 50, 100]`).
+- Frame / contour: running contour (`job.frame`) can now be aborted via `job.abort` (sends immediate Grbl jog cancel `0x85` and clears queued corners) and the Stop button is enabled while jogging.
+- Images: new `document.trim_and_fit_image` action and UI buttons in Import, Raster, and Object Inspector dialogs to trim empty/non-printable margins and scale/center the image to the maximum available work area.
+- Settings: added `ui.show_emulator` developer option in Settings -> Advanced (disabled by default, hiding the built-in emulator from the port selector and welcome screen).
+- Produce mode: a banner over the canvas offers to make the job from the design
+  when none is loaded, or to update it when the design changed since it was made
+  (placed as before); the job records the document revision it was planned from
+  (`ProgramInfo.from_document`).
+- Design mode: images show on the canvas as they will be engraved (a preview of
+  at most 1000 px; the job keeps the full resolution), and importing an image
+  selects it and opens its raster dialog.
+- Desktop app: a log file per run in the data directory's `logs` folder (five
+  earlier runs kept, 20 MB at most each): actions that move the machine or fire
+  the laser, failed actions, link and status changes, console rows and panics with
+  their backtrace, so a crash or an odd move can be read afterwards.
+
+### Fixed
+
+- Desktop app: image previews, imports and making the job run off the window's
+  main thread (`dispatch_background`), so the window no longer freezes while they
+  compute; the raster dialog waits 500 ms after the last change and drops a late
+  preview.
+- Dialogs keep their header and buttons in view and scroll their body: a tall
+  image pushed Apply out of the raster dialog.
+
+## [0.1.2] - 2026-10-22
+
+### Fixed
+
+- Design mode: a click picks the object whose lines are under the pointer, else
+  the smallest one around it (a text inside a frame or on a circle's path was
+  hidden behind the shape's bounds).
+- Texts in single-line fonts on a filling layer: their strokes are engraved as
+  lines instead of being closed and filled (an S or an e became filled blobs).
+
 ## [0.1.1] - 2026-10-22
 
 The first installers: Windows (.exe, .msi), macOS (universal .dmg) and Linux

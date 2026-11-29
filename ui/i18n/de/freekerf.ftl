@@ -5,6 +5,7 @@
 mode-design = Entwerfen
 mode-produce = Fertigen
 mode-narrowNote = Die Bearbeitung ist ab einer Bildschirmbreite von 820 px verfügbar. Hier steuern und überwachen Sie die Maschine.
+mode-locked = Ein Auftrag läuft: Der Entwurfsmodus ist wieder verfügbar, wenn er endet oder angehalten wird.
 
 ## estop
 estop = STOPP
@@ -147,6 +148,7 @@ obj-dither = Rasterung
 
 ## machine
 machine-emulator = FreeKerf-Emulator (ohne Maschine)
+machine-noPorts = Keine seriellen Ports gefunden
 machine-refreshPorts = Erneut nach Anschlüssen suchen
 machine-portDenied = Sie haben keine Berechtigung für { $port }. Fügen Sie sich der Gruppe { $group } hinzu, melden Sie sich dann ab und wieder an.
 machine-portDeniedCopy = Befehl kopieren
@@ -182,6 +184,7 @@ machine-jobOrigin-current = Aktuelle Position
 machine-jobOrigin-user = Benutzerdefinierter Nullpunkt
 machine-anchor = Ankerpunkt
 machine-start = Starten
+machine-job-stale = Der Entwurf hat sich nach dem Laden dieses Auftrags geändert: Es wird die alte Version gelasert.
 machine-pause = Pausieren
 machine-resume = Fortsetzen
 machine-stop = Auftrag abbrechen
@@ -201,6 +204,12 @@ job-anchor-bottom_left = Unten links
 job-anchor-bottom = Unten
 job-anchor-bottom_right = Unten rechts
 job-design-go = Auftrag aus dem Entwurf erstellen
+job-design-busy = Auftrag wird erstellt…
+job-banner-none = Kein Auftrag geladen: der Entwurf ist noch nicht im Auftrag.
+job-banner-stale = Der Entwurf hat sich geändert, seit der Auftrag erstellt wurde.
+job-banner-stale-file = Der Entwurf hat sich geändert, seit { $name } geladen wurde.
+job-banner-make = Aus dem Entwurf erstellen
+job-banner-update = Aus dem Entwurf aktualisieren
 machine-elapsed = Verstrichen
 machine-remaining = Verbleibend
 machine-estimate = Geschätzte Dauer
@@ -231,6 +240,10 @@ preflight-fire = Laser starten
 preflight-wait = Start möglich in { $s } s
 preflight-cancel = Abbrechen
 preflight-note = Sie können jederzeit mit Esc pausieren oder mit STOPP alles anhalten.
+preflight-stale = Der Entwurf hat sich geändert, nachdem dieser Auftrag erstellt wurde: Er entspricht nicht mehr dem Entwurf.
+preflight-stale-file = Der Entwurf hat sich geändert, seit { $name } geladen wurde.
+preflight-stale-accept = Diesen veralteten Auftrag trotzdem lasern
+preflight-stale-accept-file = { $name } trotzdem lasern
 
 ## alarm
 alarm-title = Alarm { $n }
@@ -274,6 +287,10 @@ settings-tab-machine = Maschine
 settings-tab-job = Auftragscode
 settings-tab-safety = Sicherheit
 settings-tab-automation = Automatisierung
+settings-tab-advanced = Erweitert
+settings-developer = Entwickleroptionen
+settings-showEmulator = Emulator anzeigen
+settings-showEmulatorHint = Zeigt den integrierten Emulator in der Portauswahl und im Startbildschirm zum Testen ohne physische Maschine an.
 settings-langAuto = Automatisch (Systemsprache)
 settings-firmware = Firmware
 settings-baud = Übertragungsgeschwindigkeit (Baud)
@@ -448,6 +465,7 @@ import-colors = Farben der Datei
 import-colors-keep = Farben behalten: eine Ebene pro Farbe
 import-colors-unify = Alles auf die aktuelle Ebene legen
 import-go = Importieren
+import-trimFit = Ränder zuschneiden und im Arbeitsbereich zentrieren
 import-done = { $objects } Objekte importiert ({ $layers } neue Ebenen).
 welcome-migrateSub = Verbindung, benutzerdefinierte Schaltflächen, Materialien und Zähler
 migrate-none = Auf diesem Computer wurde keine LaserGRBL-Installation gefunden.
@@ -476,7 +494,9 @@ raster-dir-horizontal = Horizontal
 raster-dir-vertical = Vertikal
 raster-dir-diagonal = Diagonal
 raster-preview = Vorschau der Gravur
+raster-computing = berechnet…
 raster-apply = Anwenden
+raster-trimFit = Ränder zuschneiden und zentrieren
 obj-image-open = Bildgravur…
 
 ## material test

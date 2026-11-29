@@ -4,12 +4,20 @@
 
 pub mod bench;
 pub mod bridge;
+pub mod logging;
 
 /// Starts the app (blocks until the last window closes).
 pub fn run() {
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
-        .try_init();
+    let home = std::env::var_os("FREEKERF_HOME").map(std::path::PathBuf::from);
+    let log = logging::init(freekerf_service::Stores::log_dir(home.as_deref()).as_deref());
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        os = std::env::consts::OS,
+        arch = std::env::consts::ARCH,
+        pid = std::process::id(),
+        log = ?log,
+        "FreeKerf starting"
+    );
     let bridge = match bridge::Bridge::from_env() {
         Ok(b) => b,
         Err(e) => {
@@ -23,6 +31,7 @@ pub fn run() {
         .manage(bench.clone())
         .invoke_handler(tauri::generate_handler![
             commands::dispatch,
+            commands::dispatch_background,
             commands::catalog,
             commands::subscribe,
             commands::confirm_fire,
@@ -46,8 +55,9 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!());
-    if let Err(e) = result {
-        tracing::error!("the app stopped with an error: {e}");
+    match result {
+        Ok(()) => tracing::info!("FreeKerf closed"),
+        Err(e) => tracing::error!("the app stopped with an error: {e}"),
     }
 }
 
@@ -80,6 +90,26 @@ pub mod commands {
         bridge.dispatch(&action, params)
     }
 
+    /// Runs a slow action ([`crate::bridge::BACKGROUND_ACTIONS`]) on a worker
+    /// thread: a synchronous command runs on the main thread and blocks the window
+    /// until it returns.
+    ///
+    /// # Errors
+    /// Not a background action, or the action's error.
+    #[tauri::command]
+    pub async fn dispatch_background(
+        app: tauri::AppHandle,
+        action: String,
+        params: Value,
+    ) -> Result<Value, ActionError> {
+        use tauri::Manager;
+        tauri::async_runtime::spawn_blocking(move || {
+            app.state::<Bridge>().dispatch_background(&action, params)
+        })
+        .await
+        .map_err(|e| ActionError::failed(e.to_string()))?
+    }
+
     /// The action catalogue (names, tiers, parameter schemas).
     #[tauri::command]
     #[allow(clippy::needless_pass_by_value)]
@@ -98,11 +128,16 @@ pub mod commands {
     /// countdown is over (PLAN §9.5). Scripts and agents have no equivalent.
     ///
     /// # Errors
-    /// No such request, too early, or the action's error.
+    /// No such request, too early, an out-of-date job not accepted
+    /// (`accept_stale`), or the action's error.
     #[tauri::command]
     #[allow(clippy::needless_pass_by_value)]
-    pub fn confirm_fire(bridge: tauri::State<'_, Bridge>, id: u64) -> Result<Value, ActionError> {
-        bridge.confirm_fire(id)
+    pub fn confirm_fire(
+        bridge: tauri::State<'_, Bridge>,
+        id: u64,
+        accept_stale: Option<bool>,
+    ) -> Result<Value, ActionError> {
+        bridge.confirm_fire(id, accept_stale.unwrap_or(false))
     }
 
     /// The tool path of the loaded program as raw bytes (empty when none is loaded).

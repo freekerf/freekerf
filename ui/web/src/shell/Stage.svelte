@@ -17,6 +17,7 @@
   import Palette from '../design/Palette.svelte';
   import TextEditor from '../design/TextEditor.svelte';
   import AlarmBanner from '../produce/AlarmBanner.svelte';
+  import JobBanner from '../produce/JobBanner.svelte';
 
   let { mode = 'produce', onzoom }: { mode?: 'design' | 'produce'; onzoom?: (realSize: number) => void } =
     $props();
@@ -32,6 +33,7 @@
         doc: () => doc.summary,
         tool: () => view.tool,
         camera: () => cam,
+        geometry: () => doc.paths,
         coarse: () => env.input === 'touch',
         service: doc.service,
         run,
@@ -161,6 +163,7 @@
     {mode}
     toolpath={design ? null : preview.toolpath}
     paths={design ? (doc?.paths ?? null) : null}
+    images={design ? (doc?.images ?? null) : null}
     layerColors={design ? (doc?.layerColors ?? null) : null}
     {selection}
     design={design && editor
@@ -214,6 +217,7 @@
     />
   {/if}
   <AlarmBanner />
+  {#if mode === 'produce'}<JobBanner />{/if}
   {#if design && doc}<Palette {doc} />{/if}
   <div class="canvas-tools" aria-label="View">
     <button
